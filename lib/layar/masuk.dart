@@ -1,0 +1,203 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../widget.dart';
+import 'beranda.dart';
+
+class LayarMasuk extends StatefulWidget {
+  const LayarMasuk({super.key});
+
+  @override
+  State<LayarMasuk> createState() => _LayarMasukState();
+}
+
+class _LayarMasukState extends State<LayarMasuk> {
+  bool _daftar = false;
+  bool _proses = false;
+  bool _lihatPass = false;
+  String _peran = 'umum';
+  final _form = GlobalKey<FormState>();
+  final _nama = TextEditingController();
+  final _hp = TextEditingController();
+  final _email = TextEditingController();
+  final _pass = TextEditingController();
+
+  @override
+  void dispose() {
+    for (final c in [_nama, _hp, _email, _pass]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _proses = true);
+    try {
+      if (_daftar) {
+        await Api.i.daftar(
+          nama: _nama.text.trim(),
+          noHp: _hp.text.trim(),
+          email: _email.text.trim(),
+          password: _pass.text,
+          peran: _peran,
+        );
+      } else {
+        await Api.i.masuk(_hp.text.trim(), _pass.text);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const Beranda()));
+    } catch (e) {
+      if (mounted) tampilPesan(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _proses = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(Icons.storefront_rounded, size: 72, color: warna.primary),
+                  const SizedBox(height: 8),
+                  Text('Pasar Digital 05',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text('Direktori usaha produk & jasa anggota',
+                      textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 24),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Masuk')),
+                      ButtonSegment(value: true, label: Text('Daftar')),
+                    ],
+                    selected: {_daftar},
+                    onSelectionChanged: (s) => setState(() => _daftar = s.first),
+                  ),
+                  const SizedBox(height: 20),
+                  if (_daftar) ...[
+                    TextFormField(
+                      controller: _nama,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Nama lengkap', prefixIcon: Icon(Icons.person_outline)),
+                      validator: (v) => (v ?? '').trim().length < 3 ? 'Nama minimal 3 huruf' : null,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: _hp,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Nomor HP / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
+                    validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10 ? 'Nomor HP tidak valid' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  if (_daftar) ...[
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'Email (opsional)', prefixIcon: Icon(Icons.mail_outline)),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: _pass,
+                    obscureText: !_lihatPass,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(_lihatPass ? Icons.visibility_off : Icons.visibility),
+                        onPressed: () => setState(() => _lihatPass = !_lihatPass),
+                      ),
+                    ),
+                    validator: (v) => (v ?? '').length < 6 ? 'Password minimal 6 karakter' : null,
+                  ),
+                  if (_daftar) ...[
+                    const SizedBox(height: 20),
+                    Text('Saya mendaftar sebagai', style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    _PilihPeran(
+                      judul: 'Pencari produk / jasa',
+                      keterangan: 'Mencari usaha anggota lain',
+                      ikon: Icons.search,
+                      dipilih: _peran == 'umum',
+                      onTap: () => setState(() => _peran = 'umum'),
+                    ),
+                    const SizedBox(height: 8),
+                    _PilihPeran(
+                      judul: 'Pengusaha',
+                      keterangan: 'Mendaftarkan 1 usaha atau lebih (tetap bisa mencari juga)',
+                      ikon: Icons.store_mall_directory_outlined,
+                      dipilih: _peran == 'pengusaha',
+                      onTap: () => setState(() => _peran = 'pengusaha'),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _proses ? null : _kirim,
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    child: _proses
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(_daftar ? 'Daftar' : 'Masuk'),
+                  ),
+                  if (!_daftar) ...[
+                    const SizedBox(height: 12),
+                    Text('Lupa password? Hubungi admin grup untuk direset.',
+                        textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PilihPeran extends StatelessWidget {
+  final String judul;
+  final String keterangan;
+  final IconData ikon;
+  final bool dipilih;
+  final VoidCallback onTap;
+  const _PilihPeran({required this.judul, required this.keterangan, required this.ikon, required this.dipilih, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: dipilih ? w.primary : w.outlineVariant, width: dipilih ? 2 : 1),
+          color: dipilih ? w.primaryContainer.withValues(alpha: .35) : null,
+        ),
+        child: Row(children: [
+          Icon(ikon, color: dipilih ? w.primary : null),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(judul, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(keterangan, style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+          Icon(dipilih ? Icons.radio_button_checked : Icons.radio_button_off, color: dipilih ? w.primary : null),
+        ]),
+      ),
+    );
+  }
+}

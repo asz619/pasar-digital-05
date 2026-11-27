@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Alamat API di hosting. Untuk uji lokal di emulator: http://10.0.2.2/pasardigital05/api
+/// Alamat API di hosting. Untuk uji lokal di emulator: http://10.0.2.2/pasardigital05/api (CodeIgniter 4)
 const String alamatApi = 'https://gembalausaha.online/pasardigital05/api';
 
 class GalatApi implements Exception {
@@ -221,7 +221,7 @@ class Api {
     if (_token != null && s != null) {
       saya = Anggota.dariJson(jsonDecode(s) as Map<String, dynamic>);
       // Perbarui profil di belakang; bila token sudah dicabut, keluar.
-      _get('auth.php?aksi=saya').then((j) => _simpanSaya(j['anggota'])).catchError((Object e) {
+      _get('auth/saya').then((j) => _simpanSaya(j['anggota'])).catchError((Object e) {
         if (e is GalatApi && e.kode == 401) keluarLokal();
       });
     }
@@ -300,24 +300,24 @@ class Api {
   // ---- akun
 
   Future<void> daftar({required String nama, required String noHp, String email = '', required String password, required String peran}) async {
-    final j = await _post('auth.php?aksi=daftar', {'nama': nama, 'no_hp': noHp, 'email': email, 'password': password, 'peran': peran});
+    final j = await _post('auth/daftar', {'nama': nama, 'no_hp': noHp, 'email': email, 'password': password, 'peran': peran});
     await _simpanLogin(j);
   }
 
   Future<void> masuk(String noHp, String password) async {
-    final j = await _post('auth.php?aksi=masuk', {'no_hp': noHp, 'password': password});
+    final j = await _post('auth/masuk', {'no_hp': noHp, 'password': password});
     await _simpanLogin(j);
   }
 
   Future<void> keluar() async {
     try {
-      await _post('auth.php?aksi=keluar', {});
+      await _post('auth/keluar', {});
     } catch (_) {}
     await keluarLokal();
   }
 
   Future<void> ubahProfil({required String nama, String email = '', String? peran, String passwordLama = '', String passwordBaru = ''}) async {
-    final j = await _post('auth.php?aksi=profil', {
+    final j = await _post('auth/profil', {
       'nama': nama,
       'email': email,
       if (peran != null) 'peran': peran,
@@ -331,7 +331,7 @@ class Api {
 
   Future<DataAwal> dataAwal({bool segarkan = false}) async {
     if (_dataAwal != null && !segarkan) return _dataAwal!;
-    final j = await _get('kategori.php');
+    final j = await _get('kategori');
     return _dataAwal = DataAwal(
       (j['kategori'] as List).map((k) => Kategori(k['id'] as int, k['nama'] as String, k['jenis'] as String)).toList(),
       (j['kota'] as List).map((k) => k.toString()).toList(),
@@ -351,7 +351,7 @@ class Api {
       if (terdekat) 'urut': 'terdekat',
       'hal': '$hal',
     };
-    final j = await _get('usaha.php?${Uri(queryParameters: p).query}');
+    final j = await _get('usaha?${Uri(queryParameters: p).query}');
     return HasilCari(
       (j['usaha'] as List).map((u) => Usaha.dariJson(Map<String, dynamic>.from(u as Map))).toList(),
       j['ada_lagi'] == true,
@@ -359,21 +359,21 @@ class Api {
   }
 
   Future<Usaha> detail(int id) async {
-    final j = await _get('usaha.php?id=$id');
+    final j = await _get('usaha/$id');
     return Usaha.dariJson(Map<String, dynamic>.from(j['usaha'] as Map));
   }
 
   Future<List<Usaha>> usahaSaya() async {
-    final j = await _get('usaha_saya.php');
+    final j = await _get('usaha-saya');
     return (j['usaha'] as List).map((u) => Usaha.dariJson(Map<String, dynamic>.from(u as Map))).toList();
   }
 
   Future<void> hapusUsaha(int id) async {
-    await _post('usaha_saya.php?aksi=hapus', {'id': id});
+    await _post('usaha-saya/hapus', {'id': id});
   }
 
   Future<String> simpanUsaha(FormUsahaData d) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$alamatApi/usaha_saya.php?aksi=simpan'));
+    final req = http.MultipartRequest('POST', Uri.parse('$alamatApi/usaha-saya/simpan'));
     req.headers.addAll(_header);
     req.fields.addAll({
       'id': d.id?.toString() ?? '',

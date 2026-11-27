@@ -6,7 +6,7 @@ APK dibagikan langsung ke anggota grup dan tidak dipasang di Play Store.
 | Bagian | Lokasi |
 |---|---|
 | Aplikasi Flutter (folder ini) | `Documents\pasar-digital-05` |
-| API + panel admin (PHP/MySQL) | `C:\xampp\htdocs\pasardigital05` → diunggah ke `gembalausaha.online/pasardigital05` |
+| API + panel admin (CodeIgniter 4.7, MySQL) | `C:\xampp\htdocs\pasardigital05` → diunggah ke `gembalausaha.online/pasardigital05` |
 
 ## Peran
 
@@ -28,18 +28,21 @@ Pengusaha simpan ─► MENUNGGU ─► admin/subadmin ─► DISETUJUI (tampil 
 DISETUJUI ─► diubah pemilik ─► MENUNGGU lagi    DISETUJUI ─► NONAKTIF (diturunkan admin)
 ```
 
-Foto dokumen izin hanya bisa dibuka admin/subadmin. Folder `uploads/izin` tertutup untuk publik.
+Logo dan foto usaha disimpan di `public/uploads/`. Foto dokumen izin disimpan di `writable/uploads/izin/`, yang tidak bisa diakses dari internet dan hanya bisa dibuka admin/subadmin lewat panel.
 
 ## Memasang server di gembalausaha.online
 
+Servernya memakai CodeIgniter 4. Seperti Pengawalan, file `.htaccess` di folder akar meneruskan semua permintaan ke `public/`.
+
 1. Di cPanel, buka **MySQL Databases** lalu buat **database baru**, misalnya `uqfoctte_pasardigital05`, beserta user-nya. Beri user itu hak ALL pada database tersebut.
    Jangan memakai database Pengawalan karena di sana ada data asli.
-2. Di phpMyAdmin, pilih database baru tadi, buka **Import**, lalu pilih `install.sql`.
-3. Ubah `config.php` dengan nilai DB_NAME, DB_USER, dan DB_PASS dari cPanel, lalu isi
-   `BASE_URL = 'https://gembalausaha.online/pasardigital05'`.
-4. Unggah seluruh isi `htdocs\pasardigital05` ke `public_html/website_6b234ceb/pasardigital05/`. File `.htaccess` (tersembunyi) ikut diunggah. Pastikan folder `uploads/` bisa ditulis (izin 755).
-5. Buka `https://gembalausaha.online/pasardigital05/login.php`, masuk dengan **admin / admin123**, lalu **langsung ganti password**.
-6. Buat akun subadmin di menu **Admin & Subadmin**.
+2. Di phpMyAdmin, pilih database baru tadi, buka **Import**, lalu pilih `install.sql`. File ini juga mengisi tabel `migrations`, jadi `php spark migrate` tidak akan mengulang skema.
+   Kalau punya akses SSH, bisa juga pakai `php spark migrate` lalu `php spark db:seed DataAwal`.
+3. Unggah seluruh isi `htdocs\pasardigital05`, **termasuk folder `vendor/`**, ke `public_html/website_6b234ceb/pasardigital05/`. Jangan ikut unggah file `.env` lokal.
+4. Di hosting, salin `env-hosting` menjadi `.env`, lalu isi nama, user, dan password database dari cPanel.
+5. Pastikan folder `writable/` (termasuk `writable/uploads/izin`) dan `public/uploads/` bisa ditulis (izin 755).
+6. Buka `https://gembalausaha.online/pasardigital05/login`, masuk dengan **admin / admin123**, lalu **langsung ganti password**.
+7. Buat akun subadmin di menu **Admin & Subadmin**.
 
 ## Build APK (GitHub Actions)
 
@@ -54,8 +57,8 @@ Alamat API diatur di `lib/api.dart` (`alamatApi`).
 
 | Endpoint | Fungsi |
 |---|---|
-| `api/auth.php?aksi=daftar / masuk / keluar / saya / profil` | Akun anggota (token Bearer) |
-| `api/kategori.php` | Daftar kategori, kota, jenis izin |
-| `api/usaha.php?q=&jenis=&kategori_id=&kota=&lat=&lng=&urut=terdekat&hal=` | Pencarian usaha yang sudah disetujui |
-| `api/usaha.php?id=` | Detail usaha |
-| `api/usaha_saya.php` · `?aksi=simpan` · `?aksi=hapus` | Usaha milik anggota yang login |
+| `POST api/auth/daftar` · `masuk` · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
+| `GET api/kategori` | Daftar kategori, kota, jenis izin |
+| `GET api/usaha?q=&jenis=&kategori_id=&kota=&lat=&lng=&urut=terdekat&hal=` | Pencarian usaha yang sudah disetujui |
+| `GET api/usaha/{id}` | Detail usaha |
+| `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |

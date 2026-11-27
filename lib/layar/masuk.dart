@@ -16,6 +16,7 @@ class _LayarMasukState extends State<LayarMasuk> {
   bool _proses = false;
   bool _lihatPass = false;
   String _peran = 'umum';
+  int? _kelompok;
   final _form = GlobalKey<FormState>();
   final _nama = TextEditingController();
   final _hp = TextEditingController();
@@ -41,6 +42,7 @@ class _LayarMasukState extends State<LayarMasuk> {
           email: _email.text.trim(),
           password: _pass.text,
           peran: _peran,
+          kelompok: _kelompok!,
         );
       } else {
         await Api.i.masuk(_hp.text.trim(), _pass.text);
@@ -106,6 +108,21 @@ class _LayarMasukState extends State<LayarMasuk> {
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(labelText: 'Email (opsional)', prefixIcon: Icon(Icons.mail_outline)),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<int>(
+                      value: _kelompok,
+                      decoration: const InputDecoration(
+                        labelText: 'Kelompok',
+                        prefixIcon: Icon(Icons.groups_outlined),
+                        helperText: 'Tanyakan nomor kelompok ke subadmin Anda. Hanya admin yang bisa mengubahnya nanti.',
+                        helperMaxLines: 2,
+                      ),
+                      items: [
+                        for (var k = 0; k <= kelompokMaks; k++) DropdownMenuItem(value: k, child: Text('Kelompok $k')),
+                      ],
+                      onChanged: (v) => setState(() => _kelompok = v),
+                      validator: (v) => v == null ? 'Pilih kelompok' : null,
                     ),
                     const SizedBox(height: 12),
                   ],

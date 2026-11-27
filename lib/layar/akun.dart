@@ -121,10 +121,14 @@ class _LayarAkunState extends State<LayarAkun> {
         Center(child: Text(s.noHp)),
         const SizedBox(height: 6),
         Center(
-          child: Chip(
-            avatar: Icon(s.pengusaha ? Icons.store : Icons.search, size: 18),
-            label: Text(s.pengusaha ? 'Pengusaha' : 'Pencari produk & jasa'),
-          ),
+          child: Wrap(spacing: 8, children: [
+            Chip(
+              avatar: Icon(s.pengusaha ? Icons.store : Icons.search, size: 18),
+              label: Text(s.pengusaha ? 'Pengusaha' : 'Pencari produk & jasa'),
+            ),
+            Chip(avatar: const Icon(Icons.groups_outlined, size: 18), label: Text('Kelompok ${s.kelompok}')),
+            if (s.subadmin) const Chip(avatar: Icon(Icons.fact_check_outlined, size: 18), label: Text('Subadmin')),
+          ]),
         ),
         const Divider(height: 32),
         if (!s.pengusaha)

@@ -23,8 +23,23 @@ class Anggota {
   final String noHp;
   final String? email;
   final String peran; // umum | pengusaha
+  final int kelompok; // 0 - kelompokMaks
+  final bool subadmin; // diangkat Admin: memverifikasi usaha & mengurus anggota kelompoknya
+  // Hanya terisi di daftar anggota menu Verifikasi.
+  final bool aktif;
+  final int jmlUsaha;
 
-  Anggota({required this.id, required this.nama, required this.noHp, this.email, required this.peran});
+  Anggota({
+    required this.id,
+    required this.nama,
+    required this.noHp,
+    this.email,
+    required this.peran,
+    this.kelompok = 0,
+    this.subadmin = false,
+    this.aktif = true,
+    this.jmlUsaha = 0,
+  });
 
   bool get pengusaha => peran == 'pengusaha';
 
@@ -34,8 +49,42 @@ class Anggota {
         noHp: j['no_hp'] as String,
         email: j['email'] as String?,
         peran: j['peran'] as String,
+        kelompok: (j['kelompok'] as num?)?.toInt() ?? 0,
+        subadmin: j['subadmin'] == true,
+        aktif: j['aktif'] != false,
+        jmlUsaha: (j['jml_usaha'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// Satu baris riwayat review usaha.
+class RiwayatReview {
+  final String status;
+  final String? catatan;
+  final String oleh;
+  final String waktu;
+  RiwayatReview(this.status, this.catatan, this.oleh, this.waktu);
+}
+
+/// Satu baris log perubahan data anggota.
+class LogAnggota {
+  final String anggota;
+  final String oleh;
+  final String perubahan;
+  final String waktu;
+  LogAnggota(this.anggota, this.oleh, this.perubahan, this.waktu);
+}
+
+/// Detail usaha untuk subadmin.
+class DetailVerifikasi {
+  final Usaha usaha;
+  final String? noHpPemilik;
+  final bool milikSendiri;
+  final List<RiwayatReview> riwayat;
+  DetailVerifikasi(this.usaha, this.noHpPemilik, this.milikSendiri, this.riwayat);
+}
+
+/// Kelompok anggota & subadmin: 0 sampai 13 (sama dengan Pasar::KELOMPOK_MAKS di server).
+const kelompokMaks = 13;
 
 class Kategori {
   final int id;
@@ -51,8 +100,9 @@ class Izin {
   String? berlakuSampai; // yyyy-mm-dd
   bool adaDokumen;
   File? dokumenBaru; // diisi saat memilih file di formulir
+  String? dokumenUrl; // tautan sementara, hanya untuk subadmin
 
-  Izin({this.id, required this.jenis, required this.nomor, this.berlakuSampai, this.adaDokumen = false, this.dokumenBaru});
+  Izin({this.id, required this.jenis, required this.nomor, this.berlakuSampai, this.adaDokumen = false, this.dokumenBaru, this.dokumenUrl});
 
   factory Izin.dariJson(Map<String, dynamic> j) => Izin(
         id: j['id'] as int?,
@@ -60,6 +110,7 @@ class Izin {
         nomor: j['nomor'] as String,
         berlakuSampai: j['berlaku_sampai'] as String?,
         adaDokumen: j['ada_dokumen'] == true,
+        dokumenUrl: j['dokumen_url'] as String?,
       );
 }
 
@@ -92,6 +143,8 @@ class Usaha {
   final String? kelurahan;
   final String? provinsi;
   final String? pemilik;
+  final bool milikSendiri; // menu Verifikasi: usaha milik subadmin yang login
+  final String? updatedAt;
   final List<FotoUsaha> foto;
   final List<Izin> izin;
 
@@ -117,6 +170,8 @@ class Usaha {
     this.kelurahan,
     this.provinsi,
     this.pemilik,
+    this.milikSendiri = false,
+    this.updatedAt,
     this.foto = const [],
     this.izin = const [],
   });
@@ -145,6 +200,8 @@ class Usaha {
         kelurahan: j['kelurahan'] as String?,
         provinsi: j['provinsi'] as String?,
         pemilik: j['pemilik'] as String?,
+        milikSendiri: j['milik_sendiri'] == true,
+        updatedAt: j['updated_at'] as String?,
         foto: ((j['foto'] as List?) ?? [])
             .map((f) => FotoUsaha((f as Map)['id'] as int, f['url'] as String))
             .toList(),
@@ -299,8 +356,16 @@ class Api {
 
   // ---- akun
 
-  Future<void> daftar({required String nama, required String noHp, String email = '', required String password, required String peran}) async {
-    final j = await _post('auth/daftar', {'nama': nama, 'no_hp': noHp, 'email': email, 'password': password, 'peran': peran});
+  Future<void> daftar({
+    required String nama,
+    required String noHp,
+    String email = '',
+    required String password,
+    required String peran,
+    required int kelompok,
+  }) async {
+    final j = await _post('auth/daftar',
+        {'nama': nama, 'no_hp': noHp, 'email': email, 'password': password, 'peran': peran, 'kelompok': kelompok});
     await _simpanLogin(j);
   }
 
@@ -354,6 +419,73 @@ class Api {
     final j = await _get('usaha?${Uri(queryParameters: p).query}');
     return HasilCari(
       (j['usaha'] as List).map((u) => Usaha.dariJson(Map<String, dynamic>.from(u as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  // ---- menu Verifikasi (khusus subadmin, dibatasi kelompoknya)
+
+  Future<Map<String, int>> ringkasanVerifikasi() async {
+    final j = await _get('verifikasi/ringkasan');
+    return (j['jumlah'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
+  }
+
+  Future<HasilCari> daftarVerifikasi({String status = '', String q = '', int hal = 1}) async {
+    final p = {if (status.isNotEmpty) 'status': status, if (q.isNotEmpty) 'q': q, 'hal': '$hal'};
+    final j = await _get('verifikasi/usaha?${Uri(queryParameters: p).query}');
+    return HasilCari(
+      (j['usaha'] as List).map((u) => Usaha.dariJson(Map<String, dynamic>.from(u as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  Future<DetailVerifikasi> detailVerifikasi(int id) async {
+    final j = await _get('verifikasi/usaha/$id');
+    final u = Map<String, dynamic>.from(j['usaha'] as Map);
+    return DetailVerifikasi(
+      Usaha.dariJson(u),
+      u['no_hp_pemilik'] as String?,
+      u['milik_sendiri'] == true,
+      ((u['riwayat'] as List?) ?? [])
+          .map((r) => RiwayatReview(r['status'] as String, r['catatan'] as String?, r['oleh'] as String, r['waktu'] as String))
+          .toList(),
+    );
+  }
+
+  /// aksi: setujui | revisi | tolak | nonaktif. Mengembalikan pesan dari server.
+  Future<String> reviewUsaha(int id, String aksi, String catatan) async {
+    final j = await _post('verifikasi/usaha/$id/review', {'aksi': aksi, 'catatan': catatan});
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<(List<Anggota>, bool)> anggotaKelompok({String q = '', String peran = '', int hal = 1}) async {
+    final p = {if (q.isNotEmpty) 'q': q, if (peran.isNotEmpty) 'peran': peran, 'hal': '$hal'};
+    final j = await _get('verifikasi/anggota?${Uri(queryParameters: p).query}');
+    return (
+      (j['anggota'] as List).map((a) => Anggota.dariJson(Map<String, dynamic>.from(a as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  /// Ubah data anggota sekelompok; server mencatatnya di log.
+  Future<(Anggota, String)> ubahAnggotaKelompok(int id,
+      {required String nama, String email = '', required String peran, required bool aktif, String passwordBaru = ''}) async {
+    final j = await _post('verifikasi/anggota/$id', {
+      'nama': nama,
+      'email': email,
+      'peran': peran,
+      'aktif': aktif ? '1' : '0',
+      'password_baru': passwordBaru,
+    });
+    return (Anggota.dariJson(Map<String, dynamic>.from(j['anggota'] as Map)), (j['pesan'] ?? 'Tersimpan.').toString());
+  }
+
+  Future<(List<LogAnggota>, bool)> logKelompok({int hal = 1}) async {
+    final j = await _get('verifikasi/log?hal=$hal');
+    return (
+      (j['log'] as List)
+          .map((r) => LogAnggota(r['anggota'] as String, r['oleh'] as String, r['perubahan'] as String, r['waktu'] as String))
+          .toList(),
       j['ada_lagi'] == true,
     );
   }

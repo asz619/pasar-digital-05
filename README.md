@@ -14,21 +14,36 @@ APK dibagikan langsung ke anggota grup dan tidak dipasang di Play Store.
 |---|---|---|
 | **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, kota, atau yang terdekat. Bisa membuka detail, rute Google Maps, dan chat WhatsApp. |
 | **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, logo, kategori, deskripsi, perijinan (NIB/PIRT/Halal/BPOM/dll. beserta foto dokumen), lokasi (alamat + titik GPS), dan maksimal 6 foto. |
-| **Subadmin** | Panel web | Mereview usaha (setujui, minta revisi, tolak, nonaktifkan) dan melihat daftar anggota. Kalau kolom *wilayah* diisi, subadmin hanya melihat usaha di kota tersebut. |
-| **Admin** | Panel web | Semua yang bisa dilakukan Subadmin, ditambah mengelola akun admin/subadmin, kategori, dan menonaktifkan anggota. |
+| **Subadmin** | Aplikasi (menu **Verifikasi**) | Anggota Umum/Pengusaha biasa yang diangkat Admin, dengan satu akun yang sama. Tetap bisa mencari dan memasang usaha sendiri. Di menu Verifikasi ia memverifikasi usaha (setujui, minta revisi, tolak, nonaktifkan), melihat dokumen izin, dan mengubah data anggota (nama, email, peran, aktif, reset password), **hanya untuk kelompoknya**. |
+| **Admin** | Panel web | Melihat semua kelompok. Mereview usaha, mengangkat/mencabut subadmin, memindah anggota ke kelompok lain, menonaktifkan anggota, mengelola kategori dan akun admin, serta membaca log perubahan. |
 
 Anggota Umum bisa beralih menjadi Pengusaha kapan saja lewat menu Akun.
+
+### Kelompok & subadmin
+
+Ada 14 kelompok, bernomor 0 sampai 13.
+- Anggota memilih kelompoknya saat daftar di aplikasi. Setelah itu hanya Admin yang bisa memindahkannya (menu **Anggota & Subadmin**).
+- Usaha ikut kelompok pemiliknya.
+- Admin mengangkat subadmin dengan tombol **Angkat** di menu Anggota & Subadmin. Subadmin mengurus kelompok tempat ia terdaftar, dan satu kelompok boleh punya lebih dari satu subadmin. Menu Verifikasi muncul setelah ia membuka ulang aplikasi.
+- Subadmin tidak bisa memverifikasi usahanya sendiri. Usaha itu diverifikasi subadmin lain di kelompoknya atau Admin.
+- Subadmin tidak bisa mengubah datanya sendiri (lewat menu Akun), data sesama subadmin, kelompok, atau status subadmin. Semua itu urusan Admin.
+- **Setiap perubahan data anggota tercatat di log**: siapa, kapan, dan nilai lama → baru. Password hanya ditulis "direset". Subadmin melihat log kelompoknya di tab Log, sedangkan Admin melihat semua log di menu **Log** panel.
+- Beranda Admin menampilkan ringkasan per kelompok, termasuk kelompok yang belum punya subadmin.
+- Pencarian di aplikasi tetap menampilkan usaha dari semua kelompok.
 
 ## Alur review
 
 ```
-Pengusaha simpan ─► MENUNGGU ─► admin/subadmin ─► DISETUJUI (tampil di pencarian)
-                                               ├► PERLU REVISI (dengan catatan) ─► pengusaha perbaiki ─► MENUNGGU
-                                               └► DITOLAK (dengan catatan)
+Pengusaha simpan ─► MENUNGGU ─► subadmin kelompok / admin ─► DISETUJUI (tampil di pencarian)
+                                                          ├► PERLU REVISI (dengan catatan) ─► pengusaha perbaiki ─► MENUNGGU
+                                                          └► DITOLAK (dengan catatan)
 DISETUJUI ─► diubah pemilik ─► MENUNGGU lagi    DISETUJUI ─► NONAKTIF (diturunkan admin)
 ```
 
-Logo dan foto usaha disimpan di `public/uploads/`. Foto dokumen izin disimpan di `writable/uploads/izin/`, yang tidak bisa diakses dari internet dan hanya bisa dibuka admin/subadmin lewat panel.
+Logo dan foto usaha disimpan di `public/uploads/`. Foto dokumen izin disimpan di `writable/uploads/izin/`, yang tidak bisa diakses dari internet.
+- Admin membukanya lewat panel.
+- Subadmin membukanya dari aplikasi lewat tautan bertanda tangan yang hanya berlaku 30 menit.
+- Kunci tanda tangannya dibuat otomatis di `writable/kunci-tautan.key`.
 
 ## Memasang server di gembalausaha.online
 
@@ -42,7 +57,9 @@ Servernya memakai CodeIgniter 4. Seperti Pengawalan, file `.htaccess` di folder 
 4. Di hosting, salin `env-hosting` menjadi `.env`, lalu isi nama, user, dan password database dari cPanel.
 5. Pastikan folder `writable/` (termasuk `writable/uploads/izin`) dan `public/uploads/` bisa ditulis (izin 755).
 6. Buka `https://gembalausaha.online/pasardigital05/login`, masuk dengan **admin / admin123**, lalu **langsung ganti password**.
-7. Buat akun subadmin di menu **Admin & Subadmin**.
+7. Minta calon subadmin mendaftar di aplikasi dengan kelompoknya. Setelah itu tekan **Angkat** pada namanya di menu **Anggota & Subadmin**.
+
+Kalau database sudah terlanjur diimpor dari `install.sql` versi sebelum ada kelompok, jalankan sekali `patch/001-kelompok.sql` di phpMyAdmin. File ini tidak perlu untuk database baru.
 
 ## Build APK (GitHub Actions)
 
@@ -57,8 +74,11 @@ Alamat API diatur di `lib/api.dart` (`alamatApi`).
 
 | Endpoint | Fungsi |
 |---|---|
-| `POST api/auth/daftar` · `masuk` · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
+| `POST api/auth/daftar` (wajib `kelompok` 0–13) · `masuk` · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
 | `GET api/kategori` | Daftar kategori, kota, jenis izin |
 | `GET api/usaha?q=&jenis=&kategori_id=&kota=&lat=&lng=&urut=terdekat&hal=` | Pencarian usaha yang sudah disetujui |
 | `GET api/usaha/{id}` | Detail usaha |
 | `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |
+| `GET api/verifikasi/ringkasan`, `GET api/verifikasi/usaha?status=&q=&hal=`, `GET api/verifikasi/usaha/{id}`, `POST api/verifikasi/usaha/{id}/review` | Khusus subadmin: verifikasi usaha kelompoknya |
+| `GET api/verifikasi/anggota?q=&peran=&hal=`, `POST api/verifikasi/anggota/{id}`, `GET api/verifikasi/log?hal=` | Khusus subadmin: ubah anggota kelompoknya (tercatat di log) |
+| `GET api/verifikasi/izin/{id}?exp=&sig=` | Dokumen izin lewat tautan bertanda tangan (30 menit) |

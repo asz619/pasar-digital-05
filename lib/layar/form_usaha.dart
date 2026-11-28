@@ -37,8 +37,9 @@ class _FormUsahaState extends State<FormUsaha> {
   final _alamat = TextEditingController();
   final _kel = TextEditingController();
   final _kec = TextEditingController();
-  final _kota = TextEditingController();
-  final _prov = TextEditingController();
+  // Provinsi & kabupaten/kota dipilih dari daftar (hanya Jawa Tengah dan DI Yogyakarta).
+  String? _provinsi;
+  String? _kota;
   final _izinLain = TextEditingController();
 
   @override
@@ -49,7 +50,7 @@ class _FormUsahaState extends State<FormUsaha> {
 
   @override
   void dispose() {
-    for (final c in [_nama, _deskripsi, _wa, _jam, _alamat, _kel, _kec, _kota, _prov, _izinLain]) {
+    for (final c in [_nama, _deskripsi, _wa, _jam, _alamat, _kel, _kec, _izinLain]) {
       c.dispose();
     }
     super.dispose();
@@ -84,8 +85,10 @@ class _FormUsahaState extends State<FormUsaha> {
         _alamat.text = u.alamat;
         _kel.text = u.kelurahan ?? '';
         _kec.text = u.kecamatan ?? '';
-        _kota.text = u.kota;
-        _prov.text = u.provinsi ?? '';
+        // Nilai lama yang tidak ada di daftar dikosongkan agar dipilih ulang.
+        final wil = _awal?.wilayah ?? {};
+        _provinsi = wil.containsKey(u.provinsi) ? u.provinsi : null;
+        _kota = _provinsi != null && wil[_provinsi]!.contains(u.kota) ? u.kota : null;
 
         _logoLama = u.logo;
         _fotoLama = List.of(u.foto);
@@ -179,8 +182,8 @@ class _FormUsahaState extends State<FormUsaha> {
       ..alamat = _alamat.text.trim()
       ..kelurahan = _kel.text.trim()
       ..kecamatan = _kec.text.trim()
-      ..kota = _kota.text.trim()
-      ..provinsi = _prov.text.trim()
+      ..kota = _kota ?? ''
+      ..provinsi = _provinsi ?? ''
 
       ..izin = {..._d.izin, ...izinLain};
     setState(() => _menyimpan = true);
@@ -380,7 +383,48 @@ class _FormUsahaState extends State<FormUsaha> {
   }
 
   Widget _bagianLokasi() {
+    final wilayah = _awal?.wilayah ?? const <String, List<String>>{};
+    final daftarKota = _provinsi == null ? const <String>[] : (wilayah[_provinsi] ?? const <String>[]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DropdownButtonFormField<String>(
+        key: const ValueKey('provinsi'),
+        initialValue: _provinsi,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Provinsi *', prefixIcon: Icon(Icons.map_outlined)),
+        items: [for (final p in wilayah.keys) DropdownMenuItem(value: p, child: Text(p))],
+        onChanged: (v) => setState(() {
+          if (v != _provinsi) _kota = null;
+          _provinsi = v;
+        }),
+        validator: (v) => v == null ? 'Pilih provinsi' : null,
+      ),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        // Key ikut provinsi agar pilihan kabupaten/kota diulang saat provinsi berganti.
+        key: ValueKey('kota-$_provinsi'),
+        initialValue: daftarKota.contains(_kota) ? _kota : null,
+        isExpanded: true,
+        menuMaxHeight: 420,
+        decoration: InputDecoration(
+          labelText: 'Kabupaten/Kota *',
+          prefixIcon: const Icon(Icons.location_city),
+          helperText: _provinsi == null ? 'Pilih provinsi dulu' : null,
+        ),
+        items: [for (final k in daftarKota) DropdownMenuItem(value: k, child: Text(k))],
+        onChanged: _provinsi == null ? null : (v) => setState(() => _kota = v),
+        validator: (v) => v == null ? 'Pilih kabupaten/kota' : null,
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+          child: TextFormField(controller: _kec, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Kecamatan')),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextFormField(controller: _kel, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Kelurahan/Desa')),
+        ),
+      ]),
+      const SizedBox(height: 12),
       TextFormField(
         controller: _alamat,
         textCapitalization: TextCapitalization.sentences,
@@ -388,38 +432,6 @@ class _FormUsahaState extends State<FormUsaha> {
         decoration: const InputDecoration(labelText: 'Alamat lengkap *', hintText: 'Jalan, nomor, RT/RW, patokan'),
         validator: (v) => _wajib(v, 5),
       ),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-          child: TextFormField(controller: _kel, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Kelurahan/Desa')),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextFormField(controller: _kec, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Kecamatan')),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      Autocomplete<String>(
-        initialValue: _kota.value,
-        optionsBuilder: (v) {
-          final q = v.text.toLowerCase();
-          if (q.isEmpty) return const Iterable<String>.empty();
-          return (_awal?.kota ?? []).where((k) => k.toLowerCase().contains(q));
-        },
-        onSelected: (v) => _kota.text = v,
-        fieldViewBuilder: (c, ctrl, fokus, kirim) {
-          return TextFormField(
-            controller: ctrl,
-            focusNode: fokus,
-            onChanged: (v) => _kota.text = v,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Kota/Kabupaten *', hintText: 'mis. Kab. Sleman'),
-            validator: (v) => _wajib(v, 3),
-          );
-        },
-      ),
-      const SizedBox(height: 12),
-      TextFormField(controller: _prov, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Provinsi')),
 
       _subjudul('Lokasi di Google Maps', 'Tautannya tidak ditampilkan. Pencari yang ingin datang akan memintanya lewat WhatsApp usaha Anda.'),
       Card(

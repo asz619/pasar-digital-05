@@ -12,7 +12,7 @@ APK dibagikan langsung ke anggota grup dan tidak dipasang di Play Store.
 
 | Peran | Di mana | Bisa apa |
 |---|---|---|
-| **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, dan kota. Bisa membuka detail dan chat WhatsApp pengusaha, termasuk untuk meminta lokasi Google Maps. |
+| **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, dan **wilayah** (seluruh provinsi atau satu kabupaten/kota di Jateng/DIY). Bisa membuka detail dan chat WhatsApp pengusaha, termasuk untuk meminta lokasi Google Maps. |
 | **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, kategori + subkategori, deskripsi, perijinan (cukup tandai **sudah/belum** untuk NIB, PIRT, Halal, BPOM, dll.), lokasi (alamat + pilihan **ada/tidak ada di Google Maps**; lokasinya diminta pencari lewat WhatsApp), **logo**, maksimal 6 **foto produk**, dan maksimal 3 **foto tempat usaha**. Juga bisa membuat **promo** yang tampil di beranda semua anggota dan memasang **lowongan pekerjaan**. |
 | **Subadmin** | Aplikasi (menu **Verifikasi**) | Anggota Umum/Pengusaha biasa yang diangkat Admin, dengan satu akun yang sama. Tetap bisa mencari dan memasang usaha sendiri. Di menu Verifikasi ia menyetujui/menolak **pendaftar baru**, memverifikasi usaha (setujui, minta revisi, tolak, nonaktifkan), melihat dokumen izin, menurunkan promo yang tidak pantas, dan mengubah data anggota (nama, email, peran, aktif, reset password), **hanya untuk kelompoknya**. |
 | **Admin** | Panel web | Melihat semua kelompok. Menyetujui pendaftar (terutama di kelompok yang belum punya subadmin), mereview usaha, mengawasi promo, mengangkat/mencabut subadmin, memindah anggota ke kelompok lain, menonaktifkan anggota, mengelola kategori/subkategori dan akun admin, serta membaca log perubahan. |
@@ -90,6 +90,7 @@ Logo dan foto usaha disimpan di `public/uploads/`.
 ### Formulir usaha (sejak patch 004)
 
 - **Perijinan:** cukup tandai **Sudah / Belum** untuk setiap jenis izin (NIB, PIRT, Sertifikat Halal, BPOM, SIUP, IUMK, NPWP Usaha), ditambah kolom bebas untuk izin lain. Tidak ada lagi nomor dan unggahan dokumen. Dokumen dari data lama tetap bisa dibuka Admin di panel dan subadmin lewat tautan 30 menit; dokumen itu ada di `writable/uploads/izin/` dan tidak bisa diakses dari internet.
+- **Wilayah:** layanan hanya untuk **Jawa Tengah** (29 kabupaten + 6 kota) dan **DI Yogyakarta** (4 kabupaten + Kota Yogyakarta). Provinsi lalu kabupaten/kota dipilih lewat **dropdown**, dan pilihan kabupaten/kota menyesuaikan provinsinya. Daftarnya ada di `Pasar::WILAYAH` di server dan dikirim lewat `GET api/kategori`. Server menolak provinsi atau kabupaten/kota di luar daftar itu. Kecamatan dan kelurahan tetap diketik bebas.
 - **Lokasi:** selain alamat, pemilik cukup memilih apakah usahanya **Ada / Tidak** di Google Maps. Tautan dan titik peta **tidak ditampilkan** di aplikasi. Bila "Ada", halaman usaha menampilkan "Lokasi tersedia di Google Maps", yang membuka WhatsApp ke pengusaha dengan pesan siap kirim untuk meminta lokasinya. Tombol Rute dan saringan **Terdekat** dihapus karena tidak ada lagi titik peta baru. Titik GPS dari data lama tetap tersimpan di database tetapi tidak dipakai.
 - **Logo & foto:** logo punya isian sendiri. **Foto produk / jasa** (maks. 6) dan **foto tempat usaha** (maks. 3) diunggah terpisah. Sampul usaha memakai foto produk pertama, dan halaman usaha punya bagian "Tempat usaha" sendiri.
 
@@ -141,12 +142,12 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 |---|---|
 | `POST api/auth/daftar` (wajib `kelompok` 0–13, `username`) · `masuk` (`login` = username atau nomor HP) · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
 | `GET api/kategori` | Daftar kategori (dengan `induk_id` untuk subkategori), kota, jenis izin |
-| `GET api/usaha?q=&jenis=&kategori_id=&kota=&hal=` | Pencarian usaha yang sudah disetujui |
+| `GET api/usaha?q=&jenis=&kategori_id=&provinsi=&kota=&hal=` | Pencarian usaha yang sudah disetujui |
 | `GET api/usaha/{id}` | Detail usaha |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
 | `GET api/informasi?hal=` | Informasi untuk semua anggota + kelompok anggota yang login |
-| `GET api/lowongan?q=&tipe=&kota=&hal=`, `GET api/lowongan/{id}` | Lowongan yang masih dibuka |
+| `GET api/lowongan?q=&tipe=&provinsi=&kota=&hal=`, `GET api/lowongan/{id}` | Lowongan yang masih dibuka |
 | `GET api/lowongan-saya`, `POST api/lowongan-saya/simpan`, `POST api/lowongan-saya/hapus` | Lowongan milik pengusaha yang login |
 | `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |
 | `GET api/verifikasi/ringkasan`, `GET api/verifikasi/usaha?status=&q=&hal=`, `GET api/verifikasi/usaha/{id}`, `POST api/verifikasi/usaha/{id}/review` | Khusus subadmin: verifikasi usaha kelompoknya |

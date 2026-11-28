@@ -2,6 +2,56 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 
+/// Wilayah terpilih di pencarian: provinsi saja (kota kosong), kabupaten/kota, atau semua (keduanya kosong).
+typedef Wilayah = ({String provinsi, String kota});
+
+String labelWilayah(Wilayah w) => w.kota.isNotEmpty ? w.kota : (w.provinsi.isNotEmpty ? w.provinsi : 'Wilayah');
+
+/// Lembar pilihan wilayah: semua, satu provinsi, atau satu kabupaten/kota (dengan jumlah usaha bila diketahui).
+/// Mengembalikan null bila ditutup tanpa memilih.
+Future<Wilayah?> pilihWilayah(BuildContext context, DataAwal awal, Wilayah sekarang, {bool tampilJumlah = true}) {
+  final w = Theme.of(context).colorScheme;
+  int jumlahProv(String p) => (awal.wilayah[p] ?? const []).fold(0, (n, k) => n + (awal.jumlahKota[k] ?? 0));
+  Widget? centang(bool ya) => ya ? Icon(Icons.check, color: w.primary) : null;
+  return showModalBottomSheet<Wilayah>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (c) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.95,
+      builder: (_, gulir) => ListView(controller: gulir, children: [
+        ListTile(
+          leading: const Icon(Icons.public),
+          title: const Text('Semua wilayah'),
+          trailing: centang(sekarang.provinsi.isEmpty && sekarang.kota.isEmpty),
+          onTap: () => Navigator.pop(c, (provinsi: '', kota: '')),
+        ),
+        for (final p in awal.wilayah.keys) ...[
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: Text(p, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(tampilJumlah ? 'Seluruh provinsi · ${jumlahProv(p)} usaha' : 'Seluruh provinsi'),
+            trailing: centang(sekarang.provinsi == p && sekarang.kota.isEmpty),
+            onTap: () => Navigator.pop(c, (provinsi: p, kota: '')),
+          ),
+          for (final k in awal.wilayah[p]!)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.only(left: 56, right: 16),
+              title: Text(k, style: TextStyle(color: !tampilJumlah || (awal.jumlahKota[k] ?? 0) > 0 ? null : Colors.black38)),
+              subtitle: tampilJumlah ? Text('${awal.jumlahKota[k] ?? 0} usaha') : null,
+              trailing: centang(sekarang.kota == k),
+              onTap: () => Navigator.pop(c, (provinsi: p, kota: k)),
+            ),
+        ],
+      ]),
+    ),
+  );
+}
+
 void tampilPesan(BuildContext context, String pesan) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

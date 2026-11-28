@@ -23,6 +23,7 @@ class _LayarCariState extends State<LayarCari> {
   DataAwal? _awal;
   String _jenis = '';
   Kategori? _kategori;
+  String _provinsi = '';
   String _kota = '';
   bool _terdekat = false;
   double? _lat;
@@ -83,6 +84,7 @@ class _LayarCariState extends State<LayarCari> {
         q: _q.text.trim(),
         jenis: _jenis,
         kategoriId: _kategori?.id,
+        provinsi: _provinsi,
         kota: _kota,
         lat: _lat,
         lng: _lng,
@@ -145,27 +147,15 @@ class _LayarCariState extends State<LayarCari> {
     _muat();
   }
 
-  Future<void> _pilihKota() async {
+  Future<void> _pilihWilayah() async {
     final awal = _awal;
     if (awal == null) return;
-    final hasil = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => ListView(
-        shrinkWrap: true,
-        children: [
-          ListTile(title: const Text('Semua kota'), onTap: () => Navigator.pop(c, '')),
-          for (final k in awal.kota)
-            ListTile(
-              title: Text(k),
-              trailing: _kota == k ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.pop(c, k),
-            ),
-        ],
-      ),
-    );
+    final hasil = await pilihWilayah(context, awal, (provinsi: _provinsi, kota: _kota));
     if (hasil == null) return;
-    setState(() => _kota = hasil);
+    setState(() {
+      _provinsi = hasil.provinsi;
+      _kota = hasil.kota;
+    });
     _muat();
   }
 
@@ -223,8 +213,8 @@ class _LayarCariState extends State<LayarCari> {
                 const SizedBox(width: 6),
                 ActionChip(
                   avatar: const Icon(Icons.location_city, size: 18),
-                  label: Text(_kota.isEmpty ? 'Kota' : _kota),
-                  onPressed: _pilihKota,
+                  label: Text(labelWilayah((provinsi: _provinsi, kota: _kota))),
+                  onPressed: _pilihWilayah,
                 ),
 
               ],
@@ -238,7 +228,7 @@ class _LayarCariState extends State<LayarCari> {
 
   /// Promo tampil di atas hasil hanya saat belum ada kata kunci/saringan (tampilan beranda).
   bool get _tampilPromo =>
-      _promo.isNotEmpty && _q.text.trim().isEmpty && _jenis.isEmpty && _kategori == null && _kota.isEmpty && !_terdekat;
+      _promo.isNotEmpty && _q.text.trim().isEmpty && _jenis.isEmpty && _kategori == null && _provinsi.isEmpty && _kota.isEmpty && !_terdekat;
 
   Future<void> _segarkanSemua() async {
     await Future.wait([_muatPromo(), _muat()]);

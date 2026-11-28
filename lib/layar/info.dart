@@ -192,6 +192,8 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
   final _q = TextEditingController();
   Timer? _tunda;
   String _tipe = '';
+  Wilayah _wilayah = (provinsi: '', kota: '');
+  DataAwal? _awal;
   final List<Lowongan> _data = [];
   bool _adaLagi = false;
   bool _memuat = true;
@@ -205,6 +207,19 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
   @override
   void initState() {
     super.initState();
+    Api.i.dataAwal().then((d) {
+      if (mounted) setState(() => _awal = d);
+    }).catchError((Object _) {});
+    _muat();
+  }
+
+  Future<void> _pilihWilayah() async {
+    final awal = _awal;
+    if (awal == null) return;
+    // Jumlah per wilayah di data awal adalah jumlah usaha, bukan lowongan: tidak ditampilkan di sini.
+    final hasil = await pilihWilayah(context, awal, _wilayah, tampilJumlah: false);
+    if (hasil == null) return;
+    setState(() => _wilayah = hasil);
     _muat();
   }
 
@@ -226,7 +241,8 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
       }
     });
     try {
-      final (daftar, adaLagi) = await Api.i.lowongan(q: _q.text.trim(), tipe: _tipe, hal: _hal);
+      final (daftar, adaLagi) =
+          await Api.i.lowongan(q: _q.text.trim(), tipe: _tipe, provinsi: _wilayah.provinsi, kota: _wilayah.kota, hal: _hal);
       if (!mounted || nomor != _nomor) return;
       setState(() {
         _data.addAll(daftar);
@@ -262,6 +278,14 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                avatar: const Icon(Icons.location_city, size: 18),
+                label: Text(labelWilayah(_wilayah)),
+                onPressed: _pilihWilayah,
+              ),
+            ),
             for (final t in [('', 'Semua'), ...labelTipeLoker.entries.map((e) => (e.key, e.value))])
               Padding(
                 padding: const EdgeInsets.only(right: 6),

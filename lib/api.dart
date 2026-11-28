@@ -428,7 +428,12 @@ class DataAwal {
   final List<String> jenisIzin;
   final int maksFoto;
   final int maksFotoTempat;
-  DataAwal(this.kategori, this.kota, this.jenisIzin, this.maksFoto, [this.maksFotoTempat = 3]);
+  /// Wilayah layanan: provinsi -> daftar kabupaten/kota (Jawa Tengah & DI Yogyakarta).
+  final Map<String, List<String>> wilayah;
+  /// Jumlah usaha tayang per kabupaten/kota.
+  final Map<String, int> jumlahKota;
+  DataAwal(this.kategori, this.kota, this.jenisIzin, this.maksFoto,
+      [this.maksFotoTempat = 3, this.wilayah = const {}, this.jumlahKota = const {}]);
 
   /// SEMUA kategori utama; yang paling cocok dengan jenis usaha ditaruh di atas.
   /// Tidak ada yang disembunyikan, karena usaha makanan bisa juga jasa (katering) dan sebaliknya.
@@ -697,14 +702,18 @@ class Api {
       (j['jenis_izin'] as List).map((k) => k.toString()).toList(),
       j['maks_foto'] as int,
       (j['maks_foto_tempat'] as num?)?.toInt() ?? 3,
+      ((j['wilayah'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), (v as List).map((e) => e.toString()).toList())),
+      ((j['jumlah_kota'] as Map?) ?? {}).map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
     );
   }
 
-  Future<HasilCari> cari({String q = '', String jenis = '', int? kategoriId, String kota = '', double? lat, double? lng, bool terdekat = false, int hal = 1}) async {
+  Future<HasilCari> cari(
+      {String q = '', String jenis = '', int? kategoriId, String provinsi = '', String kota = '', double? lat, double? lng, bool terdekat = false, int hal = 1}) async {
     final p = <String, String>{
       if (q.isNotEmpty) 'q': q,
       if (jenis.isNotEmpty) 'jenis': jenis,
       if (kategoriId != null) 'kategori_id': '$kategoriId',
+      if (provinsi.isNotEmpty) 'provinsi': provinsi,
       if (kota.isNotEmpty) 'kota': kota,
       if (lat != null) 'lat': '$lat',
       if (lng != null) 'lng': '$lng',
@@ -841,8 +850,14 @@ class Api {
     );
   }
 
-  Future<(List<Lowongan>, bool)> lowongan({String q = '', String tipe = '', String kota = '', int hal = 1}) async {
-    final p = {if (q.isNotEmpty) 'q': q, if (tipe.isNotEmpty) 'tipe': tipe, if (kota.isNotEmpty) 'kota': kota, 'hal': '$hal'};
+  Future<(List<Lowongan>, bool)> lowongan({String q = '', String tipe = '', String provinsi = '', String kota = '', int hal = 1}) async {
+    final p = {
+      if (q.isNotEmpty) 'q': q,
+      if (tipe.isNotEmpty) 'tipe': tipe,
+      if (provinsi.isNotEmpty) 'provinsi': provinsi,
+      if (kota.isNotEmpty) 'kota': kota,
+      'hal': '$hal',
+    };
     final j = await _get('lowongan?${Uri(queryParameters: p).query}');
     return (
       (j['lowongan'] as List).map((l) => Lowongan.dariJson(Map<String, dynamic>.from(l as Map))).toList(),

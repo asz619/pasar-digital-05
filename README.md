@@ -44,6 +44,14 @@ Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan 
 - Subadmin bisa **menurunkan** promo di kelompoknya (tab **Promo** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukan hal yang sama di menu **Promo** panel.
 - Promo milik subadmin sendiri diurus subadmin lain atau Admin.
 
+### Keluar otomatis (2 menit tidak aktif)
+
+Data anggota bersifat pribadi, jadi aplikasi dan panel admin **keluar otomatis setelah 2 menit tanpa aktivitas**.
+- **Aplikasi:** setiap sentuhan layar dihitung sebagai aktivitas. Mengetik di kolom isian juga dihitung, selama aplikasi tampil di layar. Aplikasi yang ditinggal ke latar belakang atau layar mati lebih dari 2 menit langsung kembali ke layar masuk dengan pesan alasannya. Begitu juga aplikasi yang ditutup lalu dibuka lagi setelah 2 menit.
+- **Panel admin:** gerakan mouse, ketikan, gulir, atau sentuhan dihitung sebagai aktivitas. Peringatan hitung mundur muncul di 20 detik terakhir.
+- **Server ikut menjaga:** token aplikasi dan sesi panel yang diam lebih dari 2 menit + 30 detik kelonggaran ditolak dan dihapus. Jadi aturan ini tetap berlaku walau aplikasi atau browser diakali. Selama anggota masih aktif, aplikasi dan panel memberi tanda ke server paling sering tiap 45 detik.
+- Batasnya diatur di `Pasar::BATAS_DIAM` (server) dan `Api.batasDiam` (aplikasi). Keduanya harus sama.
+
 ### Informasi
 
 - Admin menulis informasi/pengumuman di menu **Informasi** panel: judul, isi, gambar opsional, untuk **semua anggota** atau **satu kelompok** saja, dan bisa **disematkan** di urutan teratas.

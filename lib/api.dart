@@ -477,10 +477,60 @@ class Api {
 
   bool get sudahMasuk => _token != null && saya != null;
 
+  // ---- keluar otomatis bila tidak aktif (data anggota bersifat pribadi)
+
+  /// Sama dengan Pasar::BATAS_DIAM di server.
+  static const batasDiam = Duration(minutes: 2);
+
+  DateTime _aktifTerakhir = DateTime.now();
+  DateTime _pingTerakhir = DateTime.now();
+  DateTime _simpanTerakhir = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Dipanggil aplikasi saat sesi diputus (diam 2 menit atau token ditolak server) untuk kembali ke layar masuk.
+  void Function()? onSesiHabis;
+
+  /// Pesan untuk layar masuk setelah keluar otomatis; dibaca sekali.
+  String? pesanKeluar;
+
+  bool get sudahDiamTerlaluLama => DateTime.now().difference(_aktifTerakhir) > batasDiam;
+
+  /// Dipanggil pada setiap sentuhan layar.
+  void catatAktivitas() {
+    final sekarang = DateTime.now();
+    _aktifTerakhir = sekarang;
+    if (!sudahMasuk) return;
+    // Simpan waktu aktif agar aplikasi yang ditutup lalu dibuka lagi bisa menilai lamanya diam.
+    if (sekarang.difference(_simpanTerakhir).inSeconds >= 10) {
+      _simpanTerakhir = sekarang;
+      SharedPreferences.getInstance().then((p) => p.setInt('aktif_terakhir', sekarang.millisecondsSinceEpoch));
+    }
+    // Beri tahu server paling sering tiap 45 detik agar token tidak kedaluwarsa saat anggota masih membaca.
+    if (sekarang.difference(_pingTerakhir).inSeconds >= 45) {
+      _pingTerakhir = sekarang;
+      _get('auth/saya').then((j) => _simpanSaya(j['anggota'])).catchError((Object _) {});
+    }
+  }
+
+  /// Putus sesi karena tidak aktif lalu kembali ke layar masuk.
+  Future<void> keluarKarenaDiam() async {
+    if (!sudahMasuk) return;
+    pesanKeluar = 'Anda otomatis keluar karena ${batasDiam.inMinutes} menit tidak aktif. Silakan masuk lagi.';
+    await keluarLokal();
+    onSesiHabis?.call();
+  }
+
   Future<void> muat() async {
     final p = await SharedPreferences.getInstance();
     _token = p.getString('token');
     final s = p.getString('anggota');
+    final aktif = p.getInt('aktif_terakhir');
+    if (_token != null &&
+        (aktif == null || DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(aktif)) > batasDiam)) {
+      // Aplikasi dibuka lagi setelah lebih dari 2 menit: wajib masuk ulang.
+      pesanKeluar = 'Anda otomatis keluar karena ${batasDiam.inMinutes} menit tidak aktif. Silakan masuk lagi.';
+      await keluarLokal();
+      return;
+    }
     if (_token != null && s != null) {
       saya = Anggota.dariJson(jsonDecode(s) as Map<String, dynamic>);
       // Perbarui profil di belakang; bila token sudah dicabut, keluar.
@@ -504,7 +554,12 @@ class Api {
       throw GalatApi('Server tidak merespons dengan benar (kode ${r.statusCode}).', r.statusCode);
     }
     if (r.statusCode >= 400 || j['error'] != null) {
-      if (r.statusCode == 401 && _token != null) await keluarLokal();
+      if (r.statusCode == 401 && _token != null) {
+        // Token ditolak (mis. diam terlalu lama): keluar dan kembali ke layar masuk.
+        pesanKeluar = (j['error'] ?? 'Sesi login habis. Silakan masuk lagi.').toString();
+        await keluarLokal();
+        onSesiHabis?.call();
+      }
       throw GalatApi((j['error'] ?? 'Terjadi kesalahan.').toString(), r.statusCode);
     }
     return j;
@@ -549,6 +604,11 @@ class Api {
     _token = j['token'] as String;
     final p = await SharedPreferences.getInstance();
     await p.setString('token', _token!);
+    final sekarang = DateTime.now();
+    _aktifTerakhir = sekarang;
+    _pingTerakhir = sekarang;
+    pesanKeluar = null;
+    await p.setInt('aktif_terakhir', sekarang.millisecondsSinceEpoch);
     await _simpanSaya(j['anggota']);
   }
 
@@ -558,6 +618,7 @@ class Api {
     final p = await SharedPreferences.getInstance();
     await p.remove('token');
     await p.remove('anggota');
+    await p.remove('aktif_terakhir');
   }
 
   // ---- akun

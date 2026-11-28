@@ -23,6 +23,14 @@ class _LayarMasukState extends State<LayarMasuk> {
   final _hp = TextEditingController();
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  // Alasan keluar otomatis (mis. 2 menit tidak aktif), ditampilkan sekali.
+  final String? _pesanKeluar = Api.i.pesanKeluar;
+
+  @override
+  void initState() {
+    super.initState();
+    Api.i.pesanKeluar = null;
+  }
 
   @override
   void dispose() {
@@ -72,6 +80,13 @@ class _LayarMasukState extends State<LayarMasuk> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_pesanKeluar != null) ...[
+                    Card(
+                      color: const Color(0xFFFFF3CD),
+                      child: ListTile(leading: const Icon(Icons.lock_clock_outlined), title: Text(_pesanKeluar)),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Icon(Icons.storefront_rounded, size: 72, color: warna.primary),
                   const SizedBox(height: 8),
                   Text('Pasar Digital 05',
@@ -87,12 +102,21 @@ class _LayarMasukState extends State<LayarMasuk> {
                       ButtonSegment(value: true, label: Text('Daftar')),
                     ],
                     selected: {_daftar},
-                    onSelectionChanged: (s) => setState(() => _daftar = s.first),
+                    onSelectionChanged: (s) {
+                      // Tutup papan ketik dulu agar kolom berikutnya membuka papan ketik yang sesuai.
+                      FocusScope.of(context).unfocus();
+                      setState(() => _daftar = s.first);
+                    },
                   ),
                   const SizedBox(height: 20),
                   if (_daftar) ...[
+                    // Setiap kolom diberi key: tanpa ini, kolom Nama yang muncul saat beralih ke Daftar
+                    // memakai ulang kolom Nomor HP beserta papan ketik angkanya.
                     TextFormField(
+                      key: const ValueKey('nama'),
                       controller: _nama,
+                      keyboardType: TextInputType.name,
+                      textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(labelText: 'Nama lengkap', prefixIcon: Icon(Icons.person_outline)),
                       validator: (v) => (v ?? '').trim().length < 3 ? 'Nama minimal 3 huruf' : null,
@@ -100,20 +124,25 @@ class _LayarMasukState extends State<LayarMasuk> {
                     const SizedBox(height: 12),
                   ],
                   TextFormField(
+                    key: const ValueKey('hp'),
                     controller: _hp,
                     keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(labelText: 'Nomor HP / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
                     validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10 ? 'Nomor HP tidak valid' : null,
                   ),
                   const SizedBox(height: 12),
                   if (_daftar) ...[
                     TextFormField(
+                      key: const ValueKey('email'),
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(labelText: 'Email (opsional)', prefixIcon: Icon(Icons.mail_outline)),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<int>(
+                      key: const ValueKey('kelompok'),
                       value: _kelompok,
                       decoration: const InputDecoration(
                         labelText: 'Kelompok',
@@ -130,8 +159,10 @@ class _LayarMasukState extends State<LayarMasuk> {
                     const SizedBox(height: 12),
                   ],
                   TextFormField(
+                    key: const ValueKey('password'),
                     controller: _pass,
                     obscureText: !_lihatPass,
+                    keyboardType: TextInputType.visiblePassword,
                     decoration: InputDecoration(
                       labelText: 'Password',
                       prefixIcon: const Icon(Icons.lock_outline),

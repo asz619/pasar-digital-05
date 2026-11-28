@@ -121,6 +121,12 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 
 Alamat API diatur di `lib/api.dart` (`alamatApi`).
 
+### Ikon & logo
+
+Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, angka 05, dan tiga piksel di atas latar hijau #0B6E4F.
+- `grafis/android-res/` berisi ikon peluncur untuk semua kepadatan layar: ikon biasa, ikon bulat, dan ikon adaptif Android 8+ (lapisan depan + warna latar). Workflow menyalinnya ke `android/app/src/main/res/` saat build.
+- `grafis/ikon-512.png` dipakai di layar Masuk. `grafis/ikon-1024.png` untuk keperluan lain (grup WA, spanduk). `grafis/pratinjau-ikon.png` menampilkan semua variannya.
+
 ## Endpoint API
 
 | Endpoint | Fungsi |

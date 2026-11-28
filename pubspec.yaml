@@ -17,3 +17,5 @@ dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - grafis/ikon-512.png

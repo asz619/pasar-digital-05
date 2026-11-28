@@ -69,7 +69,6 @@ class _LayarMasukState extends State<LayarMasuk> {
 
   @override
   Widget build(BuildContext context) {
-    final warna = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -87,7 +86,12 @@ class _LayarMasukState extends State<LayarMasuk> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  Icon(Icons.storefront_rounded, size: 72, color: warna.primary),
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset('grafis/ikon-512.png', width: 88, height: 88, semanticLabel: 'Logo Pasar Digital 05'),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Text('Pasar Digital 05',
                       textAlign: TextAlign.center,

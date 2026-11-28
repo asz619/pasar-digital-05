@@ -37,6 +37,9 @@ jobs:
           sed -i 's|android:label="pasar_digital_05"|android:label="Pasar Digital 05"|' "$M"
           # Izin internet (API) dan lokasi (GPS usaha & pencarian terdekat).
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' "$M"
+          # Data aplikasi (termasuk password yang diingat) tidak ikut dicadangkan ke Google Drive.
+          sed -i 's|<application|<application android:allowBackup="false"|' "$M"
+          grep -q 'allowBackup="false"' "$M" || { echo "allowBackup gagal dipasang"; exit 1; }
           # Agar tautan WhatsApp & Google Maps bisa dibuka (Android 11+).
           if grep -q '</queries>' "$M"; then
             sed -i 's|</queries>|    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n    </queries>|' "$M"

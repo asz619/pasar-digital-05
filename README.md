@@ -36,6 +36,8 @@ Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan 
 - Admin menambah subkategori di menu **Kategori** dengan memilih **Induk**.
 - Di formulir usaha, pengusaha memilih kategori lalu subkategori (opsional, "Lainnya / campuran" = kategori utama saja).
 - Di pencarian, memilih kategori utama ikut menampilkan semua usaha di subkategorinya. Nama kategori tampil sebagai "Makanan & Minuman › Snack & Camilan".
+- **Usaha yang tidak ada di daftar:** pengusaha memilih kategori **Lainnya** lalu wajib menulis **usulan kategori** (mis. "Jasa pijat refleksi"). Usulan ikut dicari lewat kata kunci dan tampil di detail usaha.
+- Admin melihat usulan di bagian atas menu **Kategori** (angka di menu Konten), dikelompokkan per nama beserta jumlah usahanya. Satu klik **Terapkan** membuat kategori utama/subkategori baru dari usulan, atau mengarahkannya ke kategori yang sudah ada, lalu memindah semua usaha dengan usulan itu ke sana (status review tidak berubah). **Abaikan** menghapus usulan dan membiarkan usaha tetap di Lainnya.
 
 ### Promo
 
@@ -51,6 +53,14 @@ Data anggota bersifat pribadi, jadi aplikasi dan panel admin **keluar otomatis s
 - **Panel admin:** gerakan mouse, ketikan, gulir, atau sentuhan dihitung sebagai aktivitas. Peringatan hitung mundur muncul di 20 detik terakhir.
 - **Server ikut menjaga:** token aplikasi dan sesi panel yang diam lebih dari 2 menit + 30 detik kelonggaran ditolak dan dihapus. Jadi aturan ini tetap berlaku walau aplikasi atau browser diakali. Selama anggota masih aktif, aplikasi dan panel memberi tanda ke server paling sering tiap 45 detik.
 - Batasnya diatur di `Pasar::BATAS_DIAM` (server) dan `Api.batasDiam` (aplikasi). Keduanya harus sama.
+
+### Ingat password (10 kali masuk)
+
+Karena sering keluar otomatis, layar masuk punya centang **Ingat password di HP ini**.
+- Setelah masuk dengan mengetik password, username/HP dan password terisi otomatis untuk **10 kali masuk** berikutnya. Sisa jatahnya tampil di bawah centang. Setelah jatah habis, password dihapus dan wajib diketik ulang. Mengetik ulang mengisi jatahnya kembali menjadi 10.
+- Password yang diingat tidak bisa diintip lewat tombol mata, hanya bisa dihapus (tombol ×).
+- Password yang diingat otomatis dihapus bila: centang dilepas lalu masuk, password ditolak server (mis. sudah direset admin), atau anggota mengganti password di menu Akun.
+- Password disimpan di penyimpanan pribadi aplikasi (SharedPreferences, tidak terenkripsi). Pencadangan Android dimatikan (`allowBackup="false"` di workflow build) agar tidak ikut tersalin ke Google Drive. Jatah 10 kali diatur di `Api.batasIngat`.
 
 ### Informasi
 
@@ -141,6 +151,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/004-username-maps-foto-izin.sql` | Username anggota, pilihan ada/tidak di Google Maps, jenis foto (produk/tempat), nomor izin jadi opsional. Jalankan setelah 003. |
 | `patch/005-kategori-informasi-quotes.sql` | Kategori informasi (Pengumuman/Vokasi/Umum) dan tabel quotes beranda. Jalankan setelah 004. |
 | `patch/006-bank-quotes-300.sql` | Bank quotes (giliran harian, sematkan) + isi awal 300 quotes. Jalankan setelah 005. |
+| `patch/007-usulan-kategori.sql` | Kolom usulan kategori di usaha. Jalankan setelah 006. |
 
 ## Build APK (GitHub Actions)
 

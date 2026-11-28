@@ -334,6 +334,7 @@ class Usaha {
   final String jenis; // produk | jasa | produk_jasa
   final int? kategoriId;
   final String? kategori;
+  final String? usulanKategori; // diisi pemilik bila memilih "Lainnya"
   final String? logo;
   final String kota;
   final String? kecamatan;
@@ -363,6 +364,7 @@ class Usaha {
     required this.jenis,
     this.kategoriId,
     this.kategori,
+    this.usulanKategori,
     this.logo,
     required this.kota,
     this.kecamatan,
@@ -394,6 +396,7 @@ class Usaha {
         jenis: j['jenis'] as String,
         kategoriId: j['kategori_id'] as int?,
         kategori: j['kategori'] as String?,
+        usulanKategori: j['usulan_kategori'] as String?,
         logo: j['logo'] as String?,
         kota: j['kota'] as String,
         kecamatan: j['kecamatan'] as String?,
@@ -478,6 +481,7 @@ class FormUsahaData {
   String namaBrand = '';
   String jenis = 'produk';
   int? kategoriId;
+  String usulanKategori = ''; // dikirim hanya bila kategori "Lainnya"
   String deskripsi = '';
   String noWa = '';
   String jamBuka = '';
@@ -652,6 +656,51 @@ class Api {
     await p.remove('aktif_terakhir');
   }
 
+  // ---- ingat password (hanya untuk N kali masuk, lalu wajib mengetik ulang)
+
+  /// Password yang diingat hanya boleh dipakai sebanyak ini; setelah itu dihapus.
+  static const batasIngat = 10;
+
+  /// Akun yang diingat di HP ini: (login, password, sisa pemakaian), atau null.
+  Future<({String login, String password, int sisa})?> akunTersimpan() async {
+    final p = await SharedPreferences.getInstance();
+    final login = p.getString('ingat_login');
+    final pass = p.getString('ingat_pass');
+    final sisa = p.getInt('ingat_sisa') ?? 0;
+    if (login == null || pass == null || sisa <= 0) {
+      await lupakanAkun();
+      return null;
+    }
+    return (login: login, password: utf8.decode(base64Decode(pass)), sisa: sisa);
+  }
+
+  /// Simpan akun setelah masuk dengan mengetik password; jatah pakai kembali penuh.
+  Future<void> ingatAkun(String login, String password) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('ingat_login', login);
+    await p.setString('ingat_pass', base64Encode(utf8.encode(password)));
+    await p.setInt('ingat_sisa', batasIngat);
+  }
+
+  /// Kurangi jatah setelah masuk memakai password yang diingat. Mengembalikan sisa (0 = sudah dihapus).
+  Future<int> pakaiAkunTersimpan() async {
+    final p = await SharedPreferences.getInstance();
+    final sisa = (p.getInt('ingat_sisa') ?? 0) - 1;
+    if (sisa <= 0) {
+      await lupakanAkun();
+      return 0;
+    }
+    await p.setInt('ingat_sisa', sisa);
+    return sisa;
+  }
+
+  Future<void> lupakanAkun() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove('ingat_login');
+    await p.remove('ingat_pass');
+    await p.remove('ingat_sisa');
+  }
+
   // ---- akun
 
   Future<void> daftar({
@@ -699,6 +748,8 @@ class Api {
       'password_baru': passwordBaru,
     });
     await _simpanSaya(j['anggota']);
+    // Password yang diingat sudah tidak berlaku; berikutnya wajib mengetik password baru.
+    if (passwordBaru.isNotEmpty) await lupakanAkun();
   }
 
   // ---- data
@@ -980,6 +1031,7 @@ class Api {
       'nama_brand': d.namaBrand,
       'jenis': d.jenis,
       'kategori_id': d.kategoriId?.toString() ?? '',
+      'usulan_kategori': d.usulanKategori,
       'deskripsi': d.deskripsi,
       'no_wa': d.noWa,
       'jam_buka': d.jamBuka,

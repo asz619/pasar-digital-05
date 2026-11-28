@@ -32,6 +32,7 @@ class _FormUsahaState extends State<FormUsaha> {
 
   final _nama = TextEditingController();
   final _deskripsi = TextEditingController();
+  final _usulan = TextEditingController();
   final _wa = TextEditingController();
   final _jam = TextEditingController();
   final _alamat = TextEditingController();
@@ -50,7 +51,7 @@ class _FormUsahaState extends State<FormUsaha> {
 
   @override
   void dispose() {
-    for (final c in [_nama, _deskripsi, _wa, _jam, _alamat, _kel, _kec, _izinLain]) {
+    for (final c in [_nama, _deskripsi, _usulan, _wa, _jam, _alamat, _kel, _kec, _izinLain]) {
       c.dispose();
     }
     super.dispose();
@@ -80,6 +81,7 @@ class _FormUsahaState extends State<FormUsaha> {
         _izinLain.text = u.izin.map((i) => i.jenis).where((j) => !baku.contains(j.toLowerCase())).join(', ');
         _nama.text = u.namaBrand;
         _deskripsi.text = u.deskripsi;
+        _usulan.text = u.usulanKategori ?? '';
         _wa.text = u.noWa ?? '';
         _jam.text = u.jamBuka ?? '';
         _alamat.text = u.alamat;
@@ -177,6 +179,7 @@ class _FormUsahaState extends State<FormUsaha> {
     _d
       ..namaBrand = _nama.text.trim()
       ..deskripsi = _deskripsi.text.trim()
+      ..usulanKategori = _pilihLainnya ? _usulan.text.trim() : ''
       ..noWa = _wa.text.trim()
       ..jamBuka = _jam.text.trim()
       ..alamat = _alamat.text.trim()
@@ -259,6 +262,14 @@ class _FormUsahaState extends State<FormUsaha> {
 
   String? _wajib(String? v, [int min = 2]) => (v ?? '').trim().length < min ? 'Wajib diisi' : null;
 
+  /// Kategori utama terpilih adalah "Lainnya": pemilik diminta menulis usulan kategori.
+  bool get _pilihLainnya {
+    final awal = _awal;
+    final k = awal?.cari(_d.kategoriId);
+    final utama = k?.indukId != null ? awal?.cari(k!.indukId) : k;
+    return utama != null && utama.nama.toLowerCase().contains('lainnya');
+  }
+
   Widget _bagianBrand() {
     // Kategori utama (yang cocok dengan jenis usaha di atas); _d.kategoriId bisa kategori utama atau subkategorinya.
     final awal = _awal;
@@ -298,6 +309,22 @@ class _FormUsahaState extends State<FormUsaha> {
         onChanged: (v) => setState(() => _d.kategoriId = v),
         validator: (v) => v == null ? 'Pilih kategori' : null,
       ),
+      if (_pilihLainnya) ...[
+        const SizedBox(height: 12),
+        TextFormField(
+          key: const ValueKey('usulan-kategori'),
+          controller: _usulan,
+          textCapitalization: TextCapitalization.sentences,
+          maxLength: 80,
+          decoration: const InputDecoration(
+            labelText: 'Usulan kategori *',
+            hintText: 'mis. Jasa pijat refleksi, Rental alat pesta',
+            helperText: 'Usaha Anda tidak ada di daftar? Tulis jenisnya; Admin akan membuatkan kategorinya.',
+            helperMaxLines: 2,
+          ),
+          validator: (v) => (v ?? '').trim().length < 3 ? 'Tulis jenis usaha Anda (min. 3 huruf)' : null,
+        ),
+      ],
       if (sub.isNotEmpty) ...[
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(

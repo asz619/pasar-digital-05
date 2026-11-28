@@ -101,7 +101,11 @@ class _LayarDetailState extends State<LayarDetail> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(u.namaBrand, style: teks.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-                  Text('${labelJenis[u.jenis] ?? u.jenis}${u.kategori != null ? ' · ${u.kategori}' : ''}', style: teks.bodyMedium),
+                  Text(
+                    '${labelJenis[u.jenis] ?? u.jenis}${u.kategori != null ? ' · ${u.kategori}' : ''}'
+                    '${(u.usulanKategori ?? '').isNotEmpty ? ' (${u.usulanKategori})' : ''}',
+                    style: teks.bodyMedium,
+                  ),
                 ]),
               ),
             ]),

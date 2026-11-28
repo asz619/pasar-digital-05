@@ -28,10 +28,45 @@ class _LayarMasukState extends State<LayarMasuk> {
   // Alasan keluar otomatis (mis. 2 menit tidak aktif), ditampilkan sekali.
   final String? _pesanKeluar = Api.i.pesanKeluar;
 
+  // Ingat password: hanya berlaku Api.batasIngat kali masuk, lalu wajib mengetik ulang.
+  bool _ingat = false;
+  String? _loginTersimpan;
+  String? _passTersimpan;
+  int _sisa = 0;
+
+  /// Masuk memakai password yang diingat (belum diubah pengguna).
+  bool get _pakaiTersimpan =>
+      _passTersimpan != null && _pass.text == _passTersimpan && _login.text.trim() == _loginTersimpan;
+
   @override
   void initState() {
     super.initState();
     Api.i.pesanKeluar = null;
+    _muatTersimpan();
+  }
+
+  Future<void> _muatTersimpan() async {
+    final a = await Api.i.akunTersimpan();
+    if (!mounted || a == null) return;
+    setState(() {
+      _ingat = true;
+      _loginTersimpan = a.login;
+      _passTersimpan = a.password;
+      _sisa = a.sisa;
+      _login.text = a.login;
+      _pass.text = a.password;
+      _lihatPass = false;
+    });
+  }
+
+  void _hapusTersimpan() {
+    Api.i.lupakanAkun();
+    setState(() {
+      _loginTersimpan = null;
+      _passTersimpan = null;
+      _sisa = 0;
+      _pass.clear();
+    });
   }
 
   @override
@@ -57,7 +92,25 @@ class _LayarMasukState extends State<LayarMasuk> {
           kelompok: _kelompok!,
         );
       } else {
-        await Api.i.masuk(_login.text.trim(), _pass.text);
+        final login = _login.text.trim();
+        final pakai = _pakaiTersimpan;
+        try {
+          await Api.i.masuk(login, _pass.text);
+        } on GalatApi catch (e) {
+          // Password yang diingat ditolak (mis. sudah direset admin): lupakan agar tidak dicoba terus.
+          if (pakai && e.kode == 401 && mounted) _hapusTersimpan();
+          rethrow;
+        }
+        if (!_ingat) {
+          await Api.i.lupakanAkun();
+        } else if (pakai) {
+          final sisa = await Api.i.pakaiAkunTersimpan();
+          if (sisa == 0 && mounted) {
+            tampilPesan(context, 'Password tersimpan sudah dipakai ${Api.batasIngat} kali. Lain kali ketik password lagi.');
+          }
+        } else {
+          await Api.i.ingatAkun(login, _pass.text);
+        }
       }
       if (!mounted) return;
       // Pendaftar baru menunggu verifikasi subadmin kelompoknya dulu.
@@ -164,6 +217,7 @@ class _LayarMasukState extends State<LayarMasuk> {
                       keyboardType: TextInputType.visiblePassword,
                       autocorrect: false,
                       textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(labelText: 'Username atau nomor HP', prefixIcon: Icon(Icons.person_outline)),
                       validator: (v) => (v ?? '').trim().length < 3 ? 'Isi username atau nomor HP' : null,
                     ),
@@ -200,16 +254,36 @@ class _LayarMasukState extends State<LayarMasuk> {
                     controller: _pass,
                     obscureText: !_lihatPass,
                     keyboardType: TextInputType.visiblePassword,
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: 'Password',
                       prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(_lihatPass ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setState(() => _lihatPass = !_lihatPass),
-                      ),
+                      // Password yang diingat tidak bisa diintip; hanya bisa dihapus.
+                      suffixIcon: !_daftar && _pakaiTersimpan
+                          ? IconButton(
+                              tooltip: 'Hapus password tersimpan',
+                              icon: const Icon(Icons.close),
+                              onPressed: _hapusTersimpan,
+                            )
+                          : IconButton(
+                              icon: Icon(_lihatPass ? Icons.visibility_off : Icons.visibility),
+                              onPressed: () => setState(() => _lihatPass = !_lihatPass),
+                            ),
                     ),
                     validator: (v) => (v ?? '').length < 6 ? 'Password minimal 6 karakter' : null,
                   ),
+                  if (!_daftar)
+                    CheckboxListTile(
+                      value: _ingat,
+                      onChanged: (v) => setState(() => _ingat = v ?? false),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      dense: true,
+                      title: const Text('Ingat password di HP ini'),
+                      subtitle: Text(_pakaiTersimpan
+                          ? 'Tersimpan · bisa dipakai $_sisa kali lagi, lalu wajib diketik ulang'
+                          : 'Berlaku untuk ${Api.batasIngat} kali masuk, lalu wajib diketik ulang'),
+                    ),
                   if (_daftar) ...[
                     const SizedBox(height: 20),
                     Text('Saya mendaftar sebagai', style: Theme.of(context).textTheme.titleSmall),

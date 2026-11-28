@@ -52,6 +52,48 @@ Future<Wilayah?> pilihWilayah(BuildContext context, DataAwal awal, Wilayah sekar
   );
 }
 
+/// Quotes dari Admin di atas beranda (maks. 2).
+class PitaKutipan extends StatelessWidget {
+  final List<Kutipan> kutipan;
+  const PitaKutipan({super.key, required this.kutipan});
+
+  @override
+  Widget build(BuildContext context) {
+    if (kutipan.isEmpty) return const SizedBox.shrink();
+    final w = Theme.of(context).colorScheme;
+    final teks = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+      child: Column(children: [
+        for (final k in kutipan)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+            decoration: BoxDecoration(
+              color: w.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
+              border: Border(left: BorderSide(color: w.primary, width: 4)),
+            ),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.format_quote, color: w.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(k.teks, style: teks.bodyMedium?.copyWith(fontStyle: FontStyle.italic, height: 1.35)),
+                  if (k.oleh.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text('— ${k.oleh}', style: teks.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+                  ],
+                ]),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
 void tampilPesan(BuildContext context, String pesan) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

@@ -54,8 +54,27 @@ Data anggota bersifat pribadi, jadi aplikasi dan panel admin **keluar otomatis s
 
 ### Informasi
 
-- Admin menulis informasi/pengumuman di menu **Informasi** panel: judul, isi, gambar opsional, untuk **semua anggota** atau **satu kelompok** saja, dan bisa **disematkan** di urutan teratas.
-- Anggota membacanya di tab **Info → Informasi** aplikasi. Anggota hanya melihat informasi umum dan informasi untuk kelompoknya.
+- Admin menulis informasi di menu **Konten → Informasi** panel: kategori, judul, isi, gambar opsional, untuk **semua anggota** atau **satu kelompok** saja, dan bisa **disematkan** di urutan teratas.
+- Tiga kategori, masing-masing satu tab di **Info** aplikasi (bersama tab Lowongan):
+  - **Pengumuman**: dari pengurus grup. Informasi lama otomatis masuk ke sini.
+  - **Vokasi**: pelatihan dan sertifikasi, misalnya dari BPVP.
+  - **Umum**: misalnya sewa tempat usaha atau pameran.
+- Anggota hanya melihat informasi untuk semua anggota dan untuk kelompoknya.
+
+### Quotes beranda
+
+- Admin mengelola **bank quotes** di menu **Konten → Quotes beranda** panel. Isi awalnya **300 quotes** bertema usaha, pelanggan, jualan, keuangan, kebiasaan, ketekunan, kejujuran, kerja sama, belajar, dan usaha digital (30 di antaranya dari bank quotes web manajemen harian).
+- **Setiap hari 2 quotes berganti otomatis** secara bergiliran (zona WIB); 300 quotes habis dalam 150 hari tanpa berulang. Panel memperlihatkan quotes hari ini dan besok.
+- Quote bisa **disematkan** (maks. 2) agar selalu tampil, disembunyikan, diubah, atau dihapus.
+- **Unggah banyak quotes** dari file `.csv` (kolom 1 teks, kolom 2 oleh/sumber) atau `.txt`, atau tempel langsung (satu quote per baris; nomor/poin dibuang, sumber dipisah ` — `, ` | `, atau tab). Cocok untuk menyalin quotes dari chat atau catatan buku yang dijadikan konten. Quote yang sudah ada dilewati. Seluruh bank bisa diunduh sebagai CSV.
+- Quotes tampil di bagian paling atas beranda (tab Cari), di atas pita promo, dan disembunyikan saat anggota sedang mencari atau memakai saringan.
+
+### Cadangan database
+
+- Khusus Admin utama: menu nama admin → **Cadangan database**.
+- Unduh `.sql.gz` atau `.sql` berisi struktur dan isi semua tabel (sesi login `token_login` hanya strukturnya). Pulihkan lewat phpMyAdmin → Impor.
+- Unduh ZIP folder `writable/uploads` (logo, foto, gambar promo/informasi, dokumen izin).
+- File cadangan memuat data pribadi anggota dan hash password: simpan di tempat aman.
 
 ### Lowongan pekerjaan
 
@@ -120,6 +139,8 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/002-pendaftaran-subkategori-promo.sql` | Verifikasi pendaftaran (anggota lama otomatis disetujui), subkategori Makanan & Minuman, tabel promo. **Wajib** untuk gembalausaha.online yang dipasang 27 Nov 2026. |
 | `patch/003-informasi-lowongan.sql` | Tabel informasi dan lowongan. Jalankan setelah 002. |
 | `patch/004-username-maps-foto-izin.sql` | Username anggota, pilihan ada/tidak di Google Maps, jenis foto (produk/tempat), nomor izin jadi opsional. Jalankan setelah 003. |
+| `patch/005-kategori-informasi-quotes.sql` | Kategori informasi (Pengumuman/Vokasi/Umum) dan tabel quotes beranda. Jalankan setelah 004. |
+| `patch/006-bank-quotes-300.sql` | Bank quotes (giliran harian, sematkan) + isi awal 300 quotes. Jalankan setelah 005. |
 
 ## Build APK (GitHub Actions)
 
@@ -146,7 +167,8 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/usaha/{id}` | Detail usaha |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
-| `GET api/informasi?hal=` | Informasi untuk semua anggota + kelompok anggota yang login |
+| `GET api/informasi?kategori=pengumuman\|vokasi\|umum&hal=` | Informasi untuk semua anggota + kelompok anggota yang login |
+| `GET api/kutipan` | 2 quotes beranda hari ini (bergiliran dari bank quotes) |
 | `GET api/lowongan?q=&tipe=&provinsi=&kota=&hal=`, `GET api/lowongan/{id}` | Lowongan yang masih dibuka |
 | `GET api/lowongan-saya`, `POST api/lowongan-saya/simpan`, `POST api/lowongan-saya/hapus` | Lowongan milik pengusaha yang login |
 | `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |
@@ -157,4 +179,4 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/verifikasi/promo`, `POST api/verifikasi/promo/{id}` | Khusus subadmin: turunkan / tayangkan lagi promo kelompoknya |
 | `GET api/verifikasi/lowongan`, `POST api/verifikasi/lowongan/{id}` | Khusus subadmin: turunkan / tayangkan lagi lowongan kelompoknya |
 
-Endpoint selain `api/auth/*`, `api/kategori`, `api/usaha`, `api/promo`, dan `api/lowongan` menolak anggota yang pendaftarannya belum disetujui.
+Endpoint selain `api/auth/*`, `api/kategori`, `api/usaha`, `api/promo`, `api/kutipan`, dan `api/lowongan` menolak anggota yang pendaftarannya belum disetujui.

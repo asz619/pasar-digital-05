@@ -7,27 +7,40 @@ import '../api.dart';
 import '../widget.dart';
 import 'detail.dart';
 
-/// Tab Info: pengumuman dari Admin dan lowongan pekerjaan dari pengusaha.
+/// Tab Info: informasi dari Admin (Pengumuman, Vokasi, Umum) dan lowongan pekerjaan dari pengusaha.
 class LayarInfo extends StatelessWidget {
   const LayarInfo({super.key});
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Info & Lowongan'),
-          bottom: const TabBar(tabs: [
-            Tab(icon: Icon(Icons.campaign_outlined), text: 'Informasi'),
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(icon: Icon(Icons.campaign_outlined), text: 'Pengumuman'),
+            Tab(icon: Icon(Icons.school_outlined), text: 'Vokasi'),
+            Tab(icon: Icon(Icons.storefront_outlined), text: 'Umum'),
             Tab(icon: Icon(Icons.work_outline), text: 'Lowongan'),
           ]),
         ),
-        body: const TabBarView(children: [_TabInformasi(), _TabLowongan()]),
+        body: const TabBarView(children: [
+          _TabInformasi('pengumuman'),
+          _TabInformasi('vokasi'),
+          _TabInformasi('umum'),
+          _TabLowongan(),
+        ]),
       ),
     );
   }
 }
+
+const Map<String, (IconData, String, String)> _kosongInfo = {
+  'pengumuman': (Icons.campaign_outlined, 'Belum ada pengumuman', 'Pengumuman dari pengurus grup akan muncul di sini.'),
+  'vokasi': (Icons.school_outlined, 'Belum ada info vokasi', 'Info pelatihan dan sertifikasi (mis. dari BPVP) akan muncul di sini.'),
+  'umum': (Icons.storefront_outlined, 'Belum ada info umum', 'Info umum seperti sewa tempat usaha akan muncul di sini.'),
+};
 
 String tglInfo(String s) {
   final d = DateTime.tryParse(s);
@@ -39,7 +52,8 @@ String tglInfo(String s) {
 // ================================================================ informasi
 
 class _TabInformasi extends StatefulWidget {
-  const _TabInformasi();
+  final String kategori;
+  const _TabInformasi(this.kategori);
 
   @override
   State<_TabInformasi> createState() => _TabInformasiState();
@@ -71,7 +85,7 @@ class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveCli
       }
     });
     try {
-      final (daftar, adaLagi) = await Api.i.informasi(hal: _hal);
+      final (daftar, adaLagi) = await Api.i.informasi(kategori: widget.kategori, hal: _hal);
       if (!mounted) return;
       setState(() {
         _data.addAll(daftar);
@@ -98,9 +112,8 @@ class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveCli
       ]);
     }
     if (_data.isEmpty) {
-      return ListView(children: const [
-        PesanKosong(ikon: Icons.campaign_outlined, judul: 'Belum ada informasi', keterangan: 'Pengumuman dari pengurus grup akan muncul di sini.'),
-      ]);
+      final (ikon, judul, ket) = _kosongInfo[widget.kategori] ?? _kosongInfo['pengumuman']!;
+      return ListView(children: [PesanKosong(ikon: ikon, judul: judul, keterangan: ket)]);
     }
     final teks = Theme.of(context).textTheme;
     return ListView.builder(

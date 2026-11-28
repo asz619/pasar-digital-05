@@ -166,7 +166,10 @@ const Map<String, String> labelKeadaanPromo = {
   'menunggu_usaha': 'Menunggu usaha disetujui',
 };
 
-/// Informasi / pengumuman dari Admin.
+/// Kategori informasi: pengumuman (pengurus), vokasi (pelatihan, mis. BPVP), umum (sewa tempat usaha, dll.).
+const Map<String, String> labelKategoriInfo = {'pengumuman': 'Pengumuman', 'vokasi': 'Vokasi', 'umum': 'Umum'};
+
+/// Informasi dari Admin.
 class Informasi {
   final int id;
   final String judul;
@@ -175,7 +178,8 @@ class Informasi {
   final int? kelompok; // null = untuk semua anggota
   final bool disematkan;
   final String waktu;
-  Informasi(this.id, this.judul, this.isi, this.gambar, this.kelompok, this.disematkan, this.waktu);
+  final String kategori;
+  Informasi(this.id, this.judul, this.isi, this.gambar, this.kelompok, this.disematkan, this.waktu, [this.kategori = 'pengumuman']);
 
   factory Informasi.dariJson(Map<String, dynamic> j) => Informasi(
         j['id'] as int,
@@ -185,7 +189,15 @@ class Informasi {
         j['kelompok'] as int?,
         j['disematkan'] == true,
         (j['waktu'] as String?) ?? '',
+        (j['kategori'] as String?) ?? 'pengumuman',
       );
+}
+
+/// Quote di beranda, diisi Admin.
+class Kutipan {
+  final String teks;
+  final String oleh;
+  Kutipan(this.teks, this.oleh);
 }
 
 const Map<String, String> labelTipeLoker = {
@@ -842,8 +854,16 @@ class Api {
 
   // ---- informasi & lowongan
 
-  Future<(List<Informasi>, bool)> informasi({int hal = 1}) async {
-    final j = await _get('informasi?hal=$hal');
+  Future<List<Kutipan>> kutipan() async {
+    final j = await _get('kutipan');
+    return ((j['kutipan'] as List?) ?? [])
+        .map((k) => Kutipan(((k as Map)['teks'] ?? '').toString(), (k['oleh'] ?? '').toString()))
+        .where((k) => k.teks.isNotEmpty)
+        .toList();
+  }
+
+  Future<(List<Informasi>, bool)> informasi({String kategori = '', int hal = 1}) async {
+    final j = await _get('informasi?${kategori.isNotEmpty ? 'kategori=$kategori&' : ''}hal=$hal');
     return (
       (j['informasi'] as List).map((i) => Informasi.dariJson(Map<String, dynamic>.from(i as Map))).toList(),
       j['ada_lagi'] == true,

@@ -31,6 +31,7 @@ class _LayarCariState extends State<LayarCari> {
 
   final List<Usaha> _hasil = [];
   List<Promo> _promo = [];
+  List<Kutipan> _kutipan = [];
   int _hal = 1;
   bool _adaLagi = false;
   bool _memuat = false;
@@ -53,12 +54,15 @@ class _LayarCariState extends State<LayarCari> {
   }
 
   Future<void> _muatPromo() async {
-    try {
-      final p = await Api.i.promoBerjalan();
-      if (mounted) setState(() => _promo = p);
-    } catch (_) {
-      // Promo hanya pelengkap; pencarian tetap jalan walau promo gagal dimuat.
-    }
+    // Quotes & promo hanya pelengkap; pencarian tetap jalan walau gagal dimuat.
+    await Future.wait([
+      Api.i.promoBerjalan().then((p) {
+        if (mounted) setState(() => _promo = p);
+      }).catchError((Object _) {}),
+      Api.i.kutipan().then((k) {
+        if (mounted) setState(() => _kutipan = k);
+      }).catchError((Object _) {}),
+    ]);
   }
 
   @override
@@ -226,9 +230,17 @@ class _LayarCariState extends State<LayarCari> {
     );
   }
 
-  /// Promo tampil di atas hasil hanya saat belum ada kata kunci/saringan (tampilan beranda).
+  /// Quotes & promo tampil di atas hasil hanya saat belum ada kata kunci/saringan (tampilan beranda).
   bool get _tampilPromo =>
-      _promo.isNotEmpty && _q.text.trim().isEmpty && _jenis.isEmpty && _kategori == null && _provinsi.isEmpty && _kota.isEmpty && !_terdekat;
+      (_promo.isNotEmpty || _kutipan.isNotEmpty) &&
+      _q.text.trim().isEmpty &&
+      _jenis.isEmpty &&
+      _kategori == null &&
+      _provinsi.isEmpty &&
+      _kota.isEmpty &&
+      !_terdekat;
+
+  Widget _kepala() => Column(children: [PitaKutipan(kutipan: _kutipan), PitaPromo(promo: _promo)]);
 
   Future<void> _segarkanSemua() async {
     await Future.wait([_muatPromo(), _muat()]);
@@ -255,7 +267,7 @@ class _LayarCariState extends State<LayarCari> {
     if (keadaan != null) {
       return RefreshIndicator(
         onRefresh: _segarkanSemua,
-        child: ListView(children: [if (atas == 1) PitaPromo(promo: _promo), keadaan]),
+        child: ListView(children: [if (atas == 1) _kepala(), keadaan]),
       );
     }
     return RefreshIndicator(
@@ -265,7 +277,7 @@ class _LayarCariState extends State<LayarCari> {
         padding: const EdgeInsets.only(bottom: 16),
         itemCount: atas + _hasil.length + (_adaLagi ? 1 : 0),
         itemBuilder: (c, n) {
-          if (n < atas) return PitaPromo(promo: _promo);
+          if (n < atas) return _kepala();
           final i = n - atas;
           if (i >= _hasil.length) {
             return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));

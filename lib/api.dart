@@ -163,6 +163,116 @@ const Map<String, String> labelKeadaanPromo = {
   'menunggu_usaha': 'Menunggu usaha disetujui',
 };
 
+/// Informasi / pengumuman dari Admin.
+class Informasi {
+  final int id;
+  final String judul;
+  final String isi;
+  final String? gambar;
+  final int? kelompok; // null = untuk semua anggota
+  final bool disematkan;
+  final String waktu;
+  Informasi(this.id, this.judul, this.isi, this.gambar, this.kelompok, this.disematkan, this.waktu);
+
+  factory Informasi.dariJson(Map<String, dynamic> j) => Informasi(
+        j['id'] as int,
+        j['judul'] as String,
+        (j['isi'] as String?) ?? '',
+        j['gambar'] as String?,
+        j['kelompok'] as int?,
+        j['disematkan'] == true,
+        (j['waktu'] as String?) ?? '',
+      );
+}
+
+const Map<String, String> labelTipeLoker = {
+  'penuh_waktu': 'Penuh waktu',
+  'paruh_waktu': 'Paruh waktu',
+  'harian': 'Harian',
+  'magang': 'Magang',
+  'lepas': 'Lepas / proyek',
+};
+
+/// Lowongan pekerjaan dari pengusaha.
+class Lowongan {
+  final int id;
+  final int usahaId;
+  final String namaBrand;
+  final String? logo;
+  final String kota;
+  final String? kecamatan;
+  final String posisi;
+  final String tipe;
+  final String? gaji;
+  final String deskripsi;
+  final String? wa; // nomor tujuan lamaran (WA lowongan / WA usaha / HP pemilik)
+  final String? noWa; // isian pemilik (hanya untuk pemilik)
+  final String batas; // yyyy-mm-dd
+  final String status; // tayang | diturunkan
+  final String keadaan; // berjalan | selesai | diturunkan | menunggu_usaha
+  final String? catatan;
+  final bool milikSendiri;
+
+  Lowongan({
+    required this.id,
+    required this.usahaId,
+    required this.namaBrand,
+    this.logo,
+    required this.kota,
+    this.kecamatan,
+    required this.posisi,
+    required this.tipe,
+    this.gaji,
+    required this.deskripsi,
+    this.wa,
+    this.noWa,
+    required this.batas,
+    required this.status,
+    required this.keadaan,
+    this.catatan,
+    this.milikSendiri = false,
+  });
+
+  factory Lowongan.dariJson(Map<String, dynamic> j) => Lowongan(
+        id: j['id'] as int,
+        usahaId: j['usaha_id'] as int,
+        namaBrand: j['nama_brand'] as String,
+        logo: j['logo'] as String?,
+        kota: (j['kota'] as String?) ?? '',
+        kecamatan: j['kecamatan'] as String?,
+        posisi: j['posisi'] as String,
+        tipe: j['tipe'] as String,
+        gaji: j['gaji'] as String?,
+        deskripsi: (j['deskripsi'] as String?) ?? '',
+        wa: j['wa'] as String?,
+        noWa: j['no_wa'] as String?,
+        batas: j['batas'] as String,
+        status: j['status'] as String,
+        keadaan: j['keadaan'] as String,
+        catatan: j['catatan'] as String?,
+        milikSendiri: j['milik_sendiri'] == true,
+      );
+}
+
+const Map<String, String> labelKeadaanLoker = {
+  'berjalan': 'Dibuka',
+  'selesai': 'Ditutup',
+  'diturunkan': 'Diturunkan',
+  'menunggu_usaha': 'Menunggu usaha disetujui',
+};
+
+/// Data lowongan yang dikirim dari formulir.
+class FormLowonganData {
+  int? id;
+  int? usahaId;
+  String posisi = '';
+  String tipe = 'penuh_waktu';
+  String gaji = '';
+  String deskripsi = '';
+  String noWa = '';
+  DateTime? batas;
+}
+
 /// Data promo yang dikirim dari formulir.
 class FormPromoData {
   int? id;
@@ -639,6 +749,63 @@ class Api {
 
   Future<void> hapusUsaha(int id) async {
     await _post('usaha-saya/hapus', {'id': id});
+  }
+
+  // ---- informasi & lowongan
+
+  Future<(List<Informasi>, bool)> informasi({int hal = 1}) async {
+    final j = await _get('informasi?hal=$hal');
+    return (
+      (j['informasi'] as List).map((i) => Informasi.dariJson(Map<String, dynamic>.from(i as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  Future<(List<Lowongan>, bool)> lowongan({String q = '', String tipe = '', String kota = '', int hal = 1}) async {
+    final p = {if (q.isNotEmpty) 'q': q, if (tipe.isNotEmpty) 'tipe': tipe, if (kota.isNotEmpty) 'kota': kota, 'hal': '$hal'};
+    final j = await _get('lowongan?${Uri(queryParameters: p).query}');
+    return (
+      (j['lowongan'] as List).map((l) => Lowongan.dariJson(Map<String, dynamic>.from(l as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  Future<List<Lowongan>> lowonganSaya() async {
+    final j = await _get('lowongan-saya');
+    return (j['lowongan'] as List).map((l) => Lowongan.dariJson(Map<String, dynamic>.from(l as Map))).toList();
+  }
+
+  Future<String> simpanLowongan(FormLowonganData d) async {
+    final b = d.batas;
+    final j = await _post('lowongan-saya/simpan', {
+      'id': d.id?.toString() ?? '',
+      'usaha_id': d.usahaId?.toString() ?? '',
+      'posisi': d.posisi,
+      'tipe': d.tipe,
+      'gaji': d.gaji,
+      'deskripsi': d.deskripsi,
+      'no_wa': d.noWa,
+      'batas': b == null ? '' : '${b.year}-${b.month.toString().padLeft(2, '0')}-${b.day.toString().padLeft(2, '0')}',
+    });
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<void> hapusLowongan(int id) async {
+    await _post('lowongan-saya/hapus', {'id': id});
+  }
+
+  Future<(List<Lowongan>, bool)> lowonganKelompok({int hal = 1}) async {
+    final j = await _get('verifikasi/lowongan?hal=$hal');
+    return (
+      (j['lowongan'] as List).map((l) => Lowongan.dariJson(Map<String, dynamic>.from(l as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  /// aksi: turunkan | tayangkan.
+  Future<String> aturLowongan(int id, String aksi, String catatan) async {
+    final j = await _post('verifikasi/lowongan/$id', {'aksi': aksi, 'catatan': catatan});
+    return (j['pesan'] ?? 'Tersimpan.').toString();
   }
 
   // ---- promo

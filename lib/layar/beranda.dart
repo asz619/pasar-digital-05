@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'akun.dart';
 import 'cari.dart';
+import 'info.dart';
 import 'usaha_saya.dart';
 import 'verifikasi.dart';
 
@@ -23,6 +24,7 @@ class _BerandaState extends State<Beranda> {
     final subadmin = Api.i.saya?.subadmin ?? false;
     final halaman = <Widget>[
       const LayarCari(),
+      const LayarInfo(),
       LayarUsahaSaya(key: ValueKey(pengusaha), onJadiPengusaha: () => setState(() {})),
       if (subadmin) const LayarVerifikasi(),
       LayarAkun(onBerubah: () => setState(() {})),
@@ -35,6 +37,7 @@ class _BerandaState extends State<Beranda> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
           const NavigationDestination(icon: Icon(Icons.search), label: 'Cari'),
+          const NavigationDestination(icon: Icon(Icons.campaign_outlined), selectedIcon: Icon(Icons.campaign), label: 'Info'),
           const NavigationDestination(icon: Icon(Icons.store_outlined), selectedIcon: Icon(Icons.store), label: 'Usaha Saya'),
           if (subadmin)
             const NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'Verifikasi'),

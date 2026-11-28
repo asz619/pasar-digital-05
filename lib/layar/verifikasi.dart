@@ -14,7 +14,7 @@ class LayarVerifikasi extends StatelessWidget {
   Widget build(BuildContext context) {
     final kelompok = Api.i.saya?.kelompok ?? 0;
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: Text('Verifikasi · Kelompok $kelompok'),
@@ -22,11 +22,12 @@ class LayarVerifikasi extends StatelessWidget {
             Tab(text: 'Pendaftar'),
             Tab(text: 'Usaha'),
             Tab(text: 'Promo'),
+            Tab(text: 'Loker'),
             Tab(text: 'Anggota'),
             Tab(text: 'Log'),
           ]),
         ),
-        body: const TabBarView(children: [TabPendaftar(), _TabUsaha(), TabPromoKelompok(), _TabAnggota(), _TabLog()]),
+        body: const TabBarView(children: [TabPendaftar(), _TabUsaha(), TabPromoKelompok(), TabLowonganKelompok(), _TabAnggota(), _TabLog()]),
       ),
     );
   }

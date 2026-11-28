@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../widget.dart';
+import 'info.dart';
 import 'promo.dart';
 
 /// Minta alasan (wajib) lewat dialog. Mengembalikan null bila dibatalkan.
@@ -318,6 +319,136 @@ class _TabPromoKelompokState extends State<TabPromoKelompok> with AutomaticKeepA
                   ? const Padding(
                       padding: EdgeInsets.fromLTRB(0, 10, 10, 0),
                       child: Tooltip(message: 'Promo Anda sendiri', child: Icon(Icons.person, size: 18)),
+                    )
+                  : null)
+              : PopupMenuButton<String>(
+                  onSelected: (v) => _atur(p, v),
+                  itemBuilder: (_) => [
+                    if (p.status == 'diturunkan')
+                      const PopupMenuItem(value: 'tayangkan', child: Text('Tayangkan lagi'))
+                    else
+                      const PopupMenuItem(value: 'turunkan', child: Text('Turunkan')),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+// ================================================================ lowongan kelompok
+
+/// Lowongan usaha di kelompok subadmin: turunkan bila tidak pantas, atau tayangkan lagi.
+class TabLowonganKelompok extends StatefulWidget {
+  const TabLowonganKelompok({super.key});
+
+  @override
+  State<TabLowonganKelompok> createState() => _TabLowonganKelompokState();
+}
+
+class _TabLowonganKelompokState extends State<TabLowonganKelompok> with AutomaticKeepAliveClientMixin {
+  final List<Lowongan> _data = [];
+  bool _adaLagi = false;
+  bool _memuat = true;
+  String? _galat;
+  int _hal = 1;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat({bool lanjut = false}) async {
+    setState(() {
+      _memuat = true;
+      _galat = null;
+      if (!lanjut) {
+        _hal = 1;
+        _data.clear();
+      }
+    });
+    try {
+      final (daftar, adaLagi) = await Api.i.lowonganKelompok(hal: _hal);
+      if (!mounted) return;
+      setState(() {
+        _data.addAll(daftar);
+        _adaLagi = adaLagi;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _galat = e.toString());
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  Future<void> _atur(Lowongan p, String aksi) async {
+    String catatan = '';
+    if (aksi == 'turunkan') {
+      final c = await mintaAlasan(context, 'Turunkan lowongan "${p.posisi}"?', 'Turunkan');
+      if (c == null) return;
+      catatan = c;
+    }
+    try {
+      final pesan = await Api.i.aturLowongan(p.id, aksi, catatan);
+      if (!mounted) return;
+      tampilPesan(context, pesan);
+      _muat();
+    } catch (e) {
+      if (mounted) tampilPesan(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RefreshIndicator(onRefresh: _muat, child: _isi());
+  }
+
+  Widget _isi() {
+    if (_memuat && _data.isEmpty) return const Center(child: CircularProgressIndicator());
+    if (_galat != null && _data.isEmpty) {
+      return ListView(children: [
+        PesanKosong(ikon: Icons.error_outline, judul: _galat!, aksi: OutlinedButton(onPressed: _muat, child: const Text('Coba lagi'))),
+      ]);
+    }
+    if (_data.isEmpty) {
+      return ListView(children: const [
+        PesanKosong(ikon: Icons.work_outline, judul: 'Belum ada lowongan di kelompok Anda'),
+      ]);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(top: 6, bottom: 16),
+      itemCount: _data.length + (_adaLagi ? 1 : 0),
+      itemBuilder: (_, i) {
+        if (i == _data.length) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: OutlinedButton(
+              onPressed: _memuat
+                  ? null
+                  : () {
+                      _hal++;
+                      _muat(lanjut: true);
+                    },
+              child: const Text('Muat lagi'),
+            ),
+          );
+        }
+        final p = _data[i];
+        final bisa = !p.milikSendiri && p.keadaan != 'selesai';
+        return KartuLowongan(
+          l: p,
+          tampilKeadaan: true,
+          onTap: () => tampilLowongan(context, p, tombol: false),
+          ekor: !bisa
+              ? (p.milikSendiri
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(0, 10, 10, 0),
+                      child: Tooltip(message: 'Lowongan Anda sendiri', child: Icon(Icons.person, size: 18)),
                     )
                   : null)
               : PopupMenuButton<String>(

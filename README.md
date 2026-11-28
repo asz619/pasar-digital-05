@@ -13,7 +13,7 @@ APK dibagikan langsung ke anggota grup dan tidak dipasang di Play Store.
 | Peran | Di mana | Bisa apa |
 |---|---|---|
 | **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, kota, atau yang terdekat. Bisa membuka detail, rute Google Maps, dan chat WhatsApp. |
-| **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, logo, kategori + subkategori, deskripsi, perijinan (NIB/PIRT/Halal/BPOM/dll. beserta foto dokumen), lokasi (alamat + titik GPS), dan maksimal 6 foto. Juga bisa membuat **promo** yang tampil di beranda semua anggota. |
+| **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, logo, kategori + subkategori, deskripsi, perijinan (NIB/PIRT/Halal/BPOM/dll. beserta foto dokumen), lokasi (alamat + titik GPS), dan maksimal 6 foto. Juga bisa membuat **promo** yang tampil di beranda semua anggota dan memasang **lowongan pekerjaan**. |
 | **Subadmin** | Aplikasi (menu **Verifikasi**) | Anggota Umum/Pengusaha biasa yang diangkat Admin, dengan satu akun yang sama. Tetap bisa mencari dan memasang usaha sendiri. Di menu Verifikasi ia menyetujui/menolak **pendaftar baru**, memverifikasi usaha (setujui, minta revisi, tolak, nonaktifkan), melihat dokumen izin, menurunkan promo yang tidak pantas, dan mengubah data anggota (nama, email, peran, aktif, reset password), **hanya untuk kelompoknya**. |
 | **Admin** | Panel web | Melihat semua kelompok. Menyetujui pendaftar (terutama di kelompok yang belum punya subadmin), mereview usaha, mengawasi promo, mengangkat/mencabut subadmin, memindah anggota ke kelompok lain, menonaktifkan anggota, mengelola kategori/subkategori dan akun admin, serta membaca log perubahan. |
 
@@ -43,6 +43,17 @@ Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan 
 - Promo **langsung tampil** di bagian atas beranda (tab Cari) semua anggota selama periodenya, asalkan usahanya sudah disetujui. Urutannya acak supaya adil. Pita promo disembunyikan saat anggota sedang mengetik kata kunci atau memakai saringan.
 - Subadmin bisa **menurunkan** promo di kelompoknya (tab **Promo** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukan hal yang sama di menu **Promo** panel.
 - Promo milik subadmin sendiri diurus subadmin lain atau Admin.
+
+### Informasi
+
+- Admin menulis informasi/pengumuman di menu **Informasi** panel: judul, isi, gambar opsional, untuk **semua anggota** atau **satu kelompok** saja, dan bisa **disematkan** di urutan teratas.
+- Anggota membacanya di tab **Info → Informasi** aplikasi. Anggota hanya melihat informasi umum dan informasi untuk kelompoknya.
+
+### Lowongan pekerjaan
+
+- Pengusaha memasang lowongan dari **Usaha Saya → Loker**: usaha, posisi, tipe (penuh waktu, paruh waktu, harian, magang, lepas/proyek), gaji opsional, tugas & syarat, nomor WA lamaran (kosong = WA usaha / HP pemilik), dan tanggal batas (**maks. 60 hari**). Satu usaha paling banyak **5 lowongan** dibuka.
+- Lowongan **langsung tampil** di tab **Info → Lowongan** semua anggota sampai tanggal batas, asalkan usahanya sudah disetujui. Anggota bisa mencari dan menyaring per tipe, lalu menekan **Lamar lewat WhatsApp** (pesan sudah terisi).
+- Subadmin bisa menurunkan lowongan di kelompoknya (tab **Loker** menu Verifikasi, wajib alasan). Admin melakukan hal yang sama di menu **Lowongan** panel.
 
 ### Kelompok & subadmin
 
@@ -91,6 +102,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 |---|---|
 | `patch/001-kelompok.sql` | Kelompok 0–13, subadmin lewat aplikasi, log anggota. |
 | `patch/002-pendaftaran-subkategori-promo.sql` | Verifikasi pendaftaran (anggota lama otomatis disetujui), subkategori Makanan & Minuman, tabel promo. **Wajib** untuk gembalausaha.online yang dipasang 27 Nov 2026. |
+| `patch/003-informasi-lowongan.sql` | Tabel informasi dan lowongan. Jalankan setelah 002. |
 
 ## Build APK (GitHub Actions)
 
@@ -111,11 +123,15 @@ Alamat API diatur di `lib/api.dart` (`alamatApi`).
 | `GET api/usaha/{id}` | Detail usaha |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
+| `GET api/informasi?hal=` | Informasi untuk semua anggota + kelompok anggota yang login |
+| `GET api/lowongan?q=&tipe=&kota=&hal=`, `GET api/lowongan/{id}` | Lowongan yang masih dibuka |
+| `GET api/lowongan-saya`, `POST api/lowongan-saya/simpan`, `POST api/lowongan-saya/hapus` | Lowongan milik pengusaha yang login |
 | `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |
 | `GET api/verifikasi/ringkasan`, `GET api/verifikasi/usaha?status=&q=&hal=`, `GET api/verifikasi/usaha/{id}`, `POST api/verifikasi/usaha/{id}/review` | Khusus subadmin: verifikasi usaha kelompoknya |
 | `GET api/verifikasi/anggota?q=&peran=&hal=`, `POST api/verifikasi/anggota/{id}`, `GET api/verifikasi/log?hal=` | Khusus subadmin: ubah anggota kelompoknya (tercatat di log) |
 | `GET api/verifikasi/izin/{id}?exp=&sig=` | Dokumen izin lewat tautan bertanda tangan (30 menit) |
 | `GET api/verifikasi/pendaftar?status=menunggu\|ditolak`, `POST api/verifikasi/pendaftar/{id}` | Khusus subadmin: setujui/tolak pendaftar kelompoknya (tercatat di log) |
 | `GET api/verifikasi/promo`, `POST api/verifikasi/promo/{id}` | Khusus subadmin: turunkan / tayangkan lagi promo kelompoknya |
+| `GET api/verifikasi/lowongan`, `POST api/verifikasi/lowongan/{id}` | Khusus subadmin: turunkan / tayangkan lagi lowongan kelompoknya |
 
-Endpoint selain `api/auth/*`, `api/kategori`, `api/usaha`, dan `api/promo` menolak anggota yang pendaftarannya belum disetujui.
+Endpoint selain `api/auth/*`, `api/kategori`, `api/usaha`, `api/promo`, dan `api/lowongan` menolak anggota yang pendaftarannya belum disetujui.

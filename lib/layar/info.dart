@@ -1,0 +1,437 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../api.dart';
+import '../widget.dart';
+import 'detail.dart';
+
+/// Tab Info: pengumuman dari Admin dan lowongan pekerjaan dari pengusaha.
+class LayarInfo extends StatelessWidget {
+  const LayarInfo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Info & Lowongan'),
+          bottom: const TabBar(tabs: [
+            Tab(icon: Icon(Icons.campaign_outlined), text: 'Informasi'),
+            Tab(icon: Icon(Icons.work_outline), text: 'Lowongan'),
+          ]),
+        ),
+        body: const TabBarView(children: [_TabInformasi(), _TabLowongan()]),
+      ),
+    );
+  }
+}
+
+String tglInfo(String s) {
+  final d = DateTime.tryParse(s);
+  if (d == null) return s;
+  const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return '${d.day} ${bulan[d.month - 1]} ${d.year}';
+}
+
+// ================================================================ informasi
+
+class _TabInformasi extends StatefulWidget {
+  const _TabInformasi();
+
+  @override
+  State<_TabInformasi> createState() => _TabInformasiState();
+}
+
+class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveClientMixin {
+  final List<Informasi> _data = [];
+  bool _adaLagi = false;
+  bool _memuat = true;
+  String? _galat;
+  int _hal = 1;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat({bool lanjut = false}) async {
+    setState(() {
+      _memuat = true;
+      _galat = null;
+      if (!lanjut) {
+        _hal = 1;
+        _data.clear();
+      }
+    });
+    try {
+      final (daftar, adaLagi) = await Api.i.informasi(hal: _hal);
+      if (!mounted) return;
+      setState(() {
+        _data.addAll(daftar);
+        _adaLagi = adaLagi;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _galat = e.toString());
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RefreshIndicator(onRefresh: _muat, child: _isi());
+  }
+
+  Widget _isi() {
+    if (_memuat && _data.isEmpty) return const Center(child: CircularProgressIndicator());
+    if (_galat != null && _data.isEmpty) {
+      return ListView(children: [
+        PesanKosong(ikon: Icons.wifi_off, judul: _galat!, aksi: OutlinedButton(onPressed: _muat, child: const Text('Coba lagi'))),
+      ]);
+    }
+    if (_data.isEmpty) {
+      return ListView(children: const [
+        PesanKosong(ikon: Icons.campaign_outlined, judul: 'Belum ada informasi', keterangan: 'Pengumuman dari pengurus grup akan muncul di sini.'),
+      ]);
+    }
+    final teks = Theme.of(context).textTheme;
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      itemCount: _data.length + (_adaLagi ? 1 : 0),
+      itemBuilder: (c, i) {
+        if (i == _data.length) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: OutlinedButton(
+              onPressed: _memuat
+                  ? null
+                  : () {
+                      _hal++;
+                      _muat(lanjut: true);
+                    },
+              child: const Text('Muat lagi'),
+            ),
+          );
+        }
+        final info = _data[i];
+        return Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _LayarBacaInfo(info))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (info.gambar != null) GambarJaringan(info.gambar, tinggi: 150, ikon: Icons.campaign_outlined),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (info.disematkan) ...[
+                      Icon(Icons.push_pin, size: 16, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 4),
+                    ],
+                    Expanded(child: Text(info.judul, style: teks.titleMedium)),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(info.isi, maxLines: 3, overflow: TextOverflow.ellipsis, style: teks.bodyMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${tglInfo(info.waktu)}${info.kelompok != null ? ' · Kelompok ${info.kelompok}' : ''}',
+                    style: teks.bodySmall,
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LayarBacaInfo extends StatelessWidget {
+  final Informasi info;
+  const _LayarBacaInfo(this.info);
+
+  @override
+  Widget build(BuildContext context) {
+    final teks = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Informasi')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (info.gambar != null)
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: GambarJaringan(info.gambar, tinggi: 200, ikon: Icons.campaign_outlined)),
+        const SizedBox(height: 12),
+        Text(info.judul, style: teks.headlineSmall),
+        const SizedBox(height: 4),
+        Text('${tglInfo(info.waktu)}${info.kelompok != null ? ' · Khusus Kelompok ${info.kelompok}' : ''}', style: teks.bodySmall),
+        const SizedBox(height: 16),
+        SelectableText(info.isi, style: teks.bodyLarge),
+      ]),
+    );
+  }
+}
+
+// ================================================================ lowongan
+
+class _TabLowongan extends StatefulWidget {
+  const _TabLowongan();
+
+  @override
+  State<_TabLowongan> createState() => _TabLowonganState();
+}
+
+class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClientMixin {
+  final _q = TextEditingController();
+  Timer? _tunda;
+  String _tipe = '';
+  final List<Lowongan> _data = [];
+  bool _adaLagi = false;
+  bool _memuat = true;
+  String? _galat;
+  int _hal = 1;
+  int _nomor = 0;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  @override
+  void dispose() {
+    _tunda?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _muat({bool lanjut = false}) async {
+    final nomor = ++_nomor;
+    setState(() {
+      _memuat = true;
+      _galat = null;
+      if (!lanjut) {
+        _hal = 1;
+        _data.clear();
+      }
+    });
+    try {
+      final (daftar, adaLagi) = await Api.i.lowongan(q: _q.text.trim(), tipe: _tipe, hal: _hal);
+      if (!mounted || nomor != _nomor) return;
+      setState(() {
+        _data.addAll(daftar);
+        _adaLagi = adaLagi;
+      });
+    } catch (e) {
+      if (mounted && nomor == _nomor) setState(() => _galat = e.toString());
+    } finally {
+      if (mounted && nomor == _nomor) setState(() => _memuat = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        child: TextField(
+          controller: _q,
+          textInputAction: TextInputAction.search,
+          onChanged: (_) {
+            _tunda?.cancel();
+            _tunda = Timer(const Duration(milliseconds: 500), _muat);
+          },
+          onSubmitted: (_) => _muat(),
+          decoration: const InputDecoration(hintText: 'Cari posisi, usaha, kecamatan…', prefixIcon: Icon(Icons.search)),
+        ),
+      ),
+      SizedBox(
+        height: 48,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          children: [
+            for (final t in [('', 'Semua'), ...labelTipeLoker.entries.map((e) => (e.key, e.value))])
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(t.$2),
+                  selected: _tipe == t.$1,
+                  onSelected: (_) {
+                    setState(() => _tipe = t.$1);
+                    _muat();
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+      Expanded(child: RefreshIndicator(onRefresh: _muat, child: _isi())),
+    ]);
+  }
+
+  Widget _isi() {
+    if (_memuat && _data.isEmpty) return const Center(child: CircularProgressIndicator());
+    if (_galat != null && _data.isEmpty) {
+      return ListView(children: [
+        PesanKosong(ikon: Icons.wifi_off, judul: _galat!, aksi: OutlinedButton(onPressed: _muat, child: const Text('Coba lagi'))),
+      ]);
+    }
+    if (_data.isEmpty) {
+      return ListView(children: const [
+        PesanKosong(
+          ikon: Icons.work_off_outlined,
+          judul: 'Belum ada lowongan',
+          keterangan: 'Pengusaha anggota grup bisa memasang lowongan dari menu Usaha Saya → Loker.',
+        ),
+      ]);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: _data.length + (_adaLagi ? 1 : 0),
+      itemBuilder: (c, i) {
+        if (i == _data.length) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: OutlinedButton(
+              onPressed: _memuat
+                  ? null
+                  : () {
+                      _hal++;
+                      _muat(lanjut: true);
+                    },
+              child: const Text('Muat lagi'),
+            ),
+          );
+        }
+        final l = _data[i];
+        return KartuLowongan(l: l, onTap: () => tampilLowongan(context, l));
+      },
+    );
+  }
+}
+
+/// Kartu satu lowongan (dipakai di tab Lowongan, Loker Saya, dan Verifikasi).
+class KartuLowongan extends StatelessWidget {
+  final Lowongan l;
+  final VoidCallback onTap;
+  final Widget? ekor;
+  final bool tampilKeadaan;
+  const KartuLowongan({super.key, required this.l, required this.onTap, this.ekor, this.tampilKeadaan = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final teks = Theme.of(context).textTheme;
+    final w = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: GambarJaringan(l.logo, lebar: 48, tinggi: 48, ikon: Icons.work_outline)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l.posisi, style: teks.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text('${l.namaBrand} · ${l.kota}', style: teks.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  _Pil(labelTipeLoker[l.tipe] ?? l.tipe, w.secondaryContainer, w.onSecondaryContainer),
+                  if ((l.gaji ?? '').isNotEmpty) _Pil(l.gaji!, w.tertiaryContainer, w.onTertiaryContainer),
+                  if (tampilKeadaan)
+                    _Pil(labelKeadaanLoker[l.keadaan] ?? l.keadaan,
+                        l.keadaan == 'berjalan' ? const Color(0xFFD4F4E2) : const Color(0xFFFFF3CD),
+                        l.keadaan == 'berjalan' ? const Color(0xFF0B6E4F) : const Color(0xFF7A5A00)),
+                ]),
+                const SizedBox(height: 4),
+                Text('Lamar sebelum ${tglInfo(l.batas)}', style: teks.labelSmall?.copyWith(color: Colors.red.shade700)),
+                if ((l.catatan ?? '').isNotEmpty)
+                  Text(l.catatan!, style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
+              ]),
+            ),
+            if (ekor != null) ekor!,
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Pil extends StatelessWidget {
+  final String teks;
+  final Color latar;
+  final Color warna;
+  const _Pil(this.teks, this.latar, this.warna);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(10)),
+        child: Text(teks, style: TextStyle(fontSize: 12, color: warna, fontWeight: FontWeight.w600)),
+      );
+}
+
+/// Lembar detail lowongan dengan tombol lamar lewat WhatsApp.
+Future<void> tampilLowongan(BuildContext context, Lowongan l, {bool tombol = true}) {
+  final teks = Theme.of(context).textTheme;
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      maxChildSize: 0.95,
+      builder: (_, gulir) => ListView(
+        controller: gulir,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Text(l.posisi, style: teks.headlineSmall),
+          const SizedBox(height: 4),
+          Text('${l.namaBrand} · ${[if ((l.kecamatan ?? '').isNotEmpty) l.kecamatan!, l.kota].join(', ')}', style: teks.bodyMedium),
+          const SizedBox(height: 8),
+          Text('${labelTipeLoker[l.tipe] ?? l.tipe}${(l.gaji ?? '').isNotEmpty ? ' · ${l.gaji}' : ''}', style: teks.titleSmall),
+          Text('Lamar sebelum ${tglInfo(l.batas)}', style: teks.bodySmall?.copyWith(color: Colors.red.shade700)),
+          const Divider(height: 24),
+          SelectableText(l.deskripsi),
+          if (tombol) ...[
+            const SizedBox(height: 20),
+            if ((l.wa ?? '').isNotEmpty)
+              FilledButton.icon(
+                onPressed: () {
+                  final pesan = 'Halo ${l.namaBrand}, saya melihat lowongan "${l.posisi}" di aplikasi Pasar Digital 05 dan ingin melamar.';
+                  launchUrl(Uri.parse('https://wa.me/${l.wa}?text=${Uri.encodeComponent(pesan)}'), mode: LaunchMode.externalApplication);
+                },
+                icon: const Icon(Icons.chat),
+                label: const Text('Lamar lewat WhatsApp'),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(c);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => LayarDetail(id: l.usahaId)));
+              },
+              icon: const Icon(Icons.storefront),
+              label: const Text('Lihat usaha'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+

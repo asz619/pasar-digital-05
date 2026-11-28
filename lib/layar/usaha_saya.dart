@@ -4,6 +4,7 @@ import '../api.dart';
 import '../widget.dart';
 import 'detail.dart';
 import 'form_usaha.dart';
+import 'lowongan_saya.dart';
 import 'promo.dart';
 
 class LayarUsahaSaya extends StatefulWidget {
@@ -72,12 +73,18 @@ class _LayarUsahaSayaState extends State<LayarUsahaSaya> {
       appBar: AppBar(
         title: const Text('Usaha Saya'),
         actions: [
-          if (pengusaha)
+          if (pengusaha) ...[
             TextButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LayarPromoSaya())),
               icon: const Icon(Icons.local_offer_outlined),
               label: const Text('Promo'),
             ),
+            TextButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LayarLowonganSaya())),
+              icon: const Icon(Icons.work_outline),
+              label: const Text('Loker'),
+            ),
+          ],
         ],
       ),
       floatingActionButton: pengusaha

@@ -17,12 +17,20 @@ class _LayarAkunState extends State<LayarAkun> {
     final s = Api.i.saya!;
     final nama = TextEditingController(text: s.nama);
     final email = TextEditingController(text: s.email ?? '');
+    final username = TextEditingController(text: s.username ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Ubah profil'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: nama, decoration: const InputDecoration(labelText: 'Nama')),
+          const SizedBox(height: 12),
+          TextField(
+            controller: username,
+            keyboardType: TextInputType.visiblePassword,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Username (untuk masuk)', helperText: 'Huruf kecil, angka, titik, garis bawah'),
+          ),
           const SizedBox(height: 12),
           TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (opsional)')),
         ]),
@@ -34,7 +42,8 @@ class _LayarAkunState extends State<LayarAkun> {
     );
     if (ok != true) return;
     try {
-      await Api.i.ubahProfil(nama: nama.text.trim(), email: email.text.trim());
+      final u = username.text.trim().toLowerCase();
+      await Api.i.ubahProfil(nama: nama.text.trim(), email: email.text.trim(), username: u == (s.username ?? '') ? null : u);
       setState(() {});
       widget.onBerubah();
       if (mounted) tampilPesan(context, 'Profil disimpan.');
@@ -118,7 +127,7 @@ class _LayarAkunState extends State<LayarAkun> {
         ),
         const SizedBox(height: 8),
         Center(child: Text(s.nama, style: Theme.of(context).textTheme.titleLarge)),
-        Center(child: Text(s.noHp)),
+        Center(child: Text([if ((s.username ?? '').isNotEmpty) '@${s.username}', s.noHp].join(' · '))),
         const SizedBox(height: 6),
         Center(
           child: Wrap(spacing: 8, children: [
@@ -138,7 +147,12 @@ class _LayarAkunState extends State<LayarAkun> {
             subtitle: const Text('Ubah akun menjadi Pengusaha'),
             onTap: _jadiPengusaha,
           ),
-        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Ubah profil'), subtitle: Text(s.email ?? 'Email belum diisi'), onTap: _ubahProfil),
+        ListTile(
+          leading: const Icon(Icons.edit_outlined),
+          title: const Text('Ubah profil'),
+          subtitle: Text((s.username ?? '').isEmpty ? 'Buat username agar bisa masuk tanpa nomor HP' : (s.email ?? 'Email belum diisi')),
+          onTap: _ubahProfil,
+        ),
         ListTile(leading: const Icon(Icons.lock_outline), title: const Text('Ganti password'), onTap: _gantiPassword),
         ListTile(leading: const Icon(Icons.logout), title: const Text('Keluar'), onTap: _keluar),
         const Padding(

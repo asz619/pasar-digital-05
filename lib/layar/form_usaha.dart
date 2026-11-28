@@ -1,10 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
-import '../lokasi.dart';
+
 import '../widget.dart';
 
 /// Formulir tambah/ubah usaha. Mengembalikan `true` lewat Navigator bila tersimpan.
@@ -23,10 +24,10 @@ class _FormUsahaState extends State<FormUsaha> {
 
   DataAwal? _awal;
   String? _logoLama;
+  // Foto yang sudah tersimpan, dipisah: produk dan tempat usaha.
   List<FotoUsaha> _fotoLama = [];
   bool _memuat = true;
   bool _menyimpan = false;
-  bool _cariGps = false;
   String? _galatMuat;
 
   final _nama = TextEditingController();
@@ -38,6 +39,7 @@ class _FormUsahaState extends State<FormUsaha> {
   final _kec = TextEditingController();
   final _kota = TextEditingController();
   final _prov = TextEditingController();
+  final _izinLain = TextEditingController();
 
   @override
   void initState() {
@@ -47,11 +49,15 @@ class _FormUsahaState extends State<FormUsaha> {
 
   @override
   void dispose() {
-    for (final c in [_nama, _deskripsi, _wa, _jam, _alamat, _kel, _kec, _kota, _prov]) {
+    for (final c in [_nama, _deskripsi, _wa, _jam, _alamat, _kel, _kec, _kota, _prov, _izinLain]) {
       c.dispose();
     }
     super.dispose();
   }
+
+  /// Izin baku dari server (NIB, PIRT, ...) tanpa "Lainnya"; izin lain diketik sendiri.
+  List<String> get _jenisIzin =>
+      (_awal?.jenisIzin ?? const ['NIB', 'PIRT', 'Sertifikat Halal', 'BPOM', 'SIUP', 'IUMK', 'NPWP Usaha']).where((j) => j != 'Lainnya').toList();
 
   Future<void> _muat() async {
     setState(() {
@@ -62,13 +68,15 @@ class _FormUsahaState extends State<FormUsaha> {
       _awal = await Api.i.dataAwal();
       if (widget.usahaId != null) {
         final u = await Api.i.detail(widget.usahaId!);
+        final baku = _jenisIzin.map((j) => j.toLowerCase()).toSet();
         _d
           ..id = u.id
           ..jenis = u.jenis
           ..kategoriId = u.kategoriId
-          ..lat = u.lat
-          ..lng = u.lng
-          ..izin = u.izin;
+          ..adaMaps = u.adaMaps
+          ..izin = u.izin.map((i) => i.jenis).where((j) => baku.contains(j.toLowerCase())).toSet();
+        // Izin di luar daftar baku ditampilkan di kolom "izin lain".
+        _izinLain.text = u.izin.map((i) => i.jenis).where((j) => !baku.contains(j.toLowerCase())).join(', ');
         _nama.text = u.namaBrand;
         _deskripsi.text = u.deskripsi;
         _wa.text = u.noWa ?? '';
@@ -78,6 +86,7 @@ class _FormUsahaState extends State<FormUsaha> {
         _kec.text = u.kecamatan ?? '';
         _kota.text = u.kota;
         _prov.text = u.provinsi ?? '';
+
         _logoLama = u.logo;
         _fotoLama = List.of(u.foto);
       } else {
@@ -89,7 +98,10 @@ class _FormUsahaState extends State<FormUsaha> {
     if (mounted) setState(() => _memuat = false);
   }
 
-  int get _jumlahFoto => _fotoLama.length + _d.fotoBaru.length;
+  int _jumlah(String jenis) =>
+      _fotoLama.where((f) => f.jenis == jenis).length + (jenis == 'tempat' ? _d.fotoTempatBaru : _d.fotoBaru).length;
+
+  int _maks(String jenis) => jenis == 'tempat' ? (_awal?.maksFotoTempat ?? 3) : (_awal?.maksFoto ?? 6);
 
   Future<ImageSource?> _tanyaSumber() => showModalBottomSheet<ImageSource>(
         context: context,
@@ -102,23 +114,23 @@ class _FormUsahaState extends State<FormUsaha> {
         ),
       );
 
-  Future<File?> _ambilGambar({double maks = 1600}) async {
+  Future<void> _pilihLogo() async {
     final sumber = await _tanyaSumber();
-    if (sumber == null) return null;
+    if (sumber == null) return;
     try {
-      final x = await _pemilih.pickImage(source: sumber, maxWidth: maks, maxHeight: maks, imageQuality: 80);
-      return x == null ? null : File(x.path);
+      final x = await _pemilih.pickImage(source: sumber, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+      if (x != null) setState(() => _d.logo = File(x.path));
     } catch (e) {
       if (mounted) tampilPesan(context, 'Gagal membuka kamera/galeri.');
-      return null;
     }
   }
 
-  Future<void> _tambahFoto() async {
-    final maks = _awal?.maksFoto ?? 6;
-    final sisa = maks - _jumlahFoto;
+  Future<void> _tambahFoto(String jenis) async {
+    final maks = _maks(jenis);
+    final sisa = maks - _jumlah(jenis);
+    final tujuan = jenis == 'tempat' ? _d.fotoTempatBaru : _d.fotoBaru;
     if (sisa <= 0) {
-      tampilPesan(context, 'Foto maksimal $maks buah.');
+      tampilPesan(context, 'Maksimal $maks foto.');
       return;
     }
     final sumber = await _tanyaSumber();
@@ -126,39 +138,25 @@ class _FormUsahaState extends State<FormUsaha> {
     try {
       if (sumber == ImageSource.camera) {
         final x = await _pemilih.pickImage(source: sumber, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
-        if (x != null) setState(() => _d.fotoBaru.add(File(x.path)));
+        if (x != null) setState(() => tujuan.add(File(x.path)));
       } else {
         final xs = await _pemilih.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
         if (xs.length > sisa && mounted) tampilPesan(context, 'Hanya $sisa foto pertama yang dipakai (maks. $maks).');
-        setState(() => _d.fotoBaru.addAll(xs.take(sisa).map((x) => File(x.path))));
+        setState(() => tujuan.addAll(xs.take(sisa).map((x) => File(x.path))));
       }
     } catch (e) {
       if (mounted) tampilPesan(context, 'Gagal membuka kamera/galeri.');
     }
   }
 
-  Future<void> _ambilGps() async {
-    setState(() => _cariGps = true);
-    try {
-      final p = await ambilLokasi();
-      setState(() {
-        _d.lat = double.parse(p.latitude.toStringAsFixed(7));
-        _d.lng = double.parse(p.longitude.toStringAsFixed(7));
-      });
-      if (mounted) tampilPesan(context, 'Titik lokasi tersimpan (akurasi ±${p.accuracy.round()} m).');
-    } catch (e) {
-      if (mounted) tampilPesan(context, e.toString());
-    } finally {
-      if (mounted) setState(() => _cariGps = false);
-    }
-  }
 
   Future<void> _simpan() async {
     if (!_form.currentState!.validate()) {
       tampilPesan(context, 'Masih ada isian yang belum benar. Periksa tanda merah.');
       return;
     }
-    if (_jumlahFoto == 0) {
+
+    if (_jumlah('produk') + _jumlah('tempat') == 0) {
       final lanjut = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -172,6 +170,7 @@ class _FormUsahaState extends State<FormUsaha> {
       );
       if (lanjut != true) return;
     }
+    final izinLain = _izinLain.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty);
     _d
       ..namaBrand = _nama.text.trim()
       ..deskripsi = _deskripsi.text.trim()
@@ -181,7 +180,9 @@ class _FormUsahaState extends State<FormUsaha> {
       ..kelurahan = _kel.text.trim()
       ..kecamatan = _kec.text.trim()
       ..kota = _kota.text.trim()
-      ..provinsi = _prov.text.trim();
+      ..provinsi = _prov.text.trim()
+
+      ..izin = {..._d.izin, ...izinLain};
     setState(() => _menyimpan = true);
     try {
       final pesan = await Api.i.simpanUsaha(_d);
@@ -189,6 +190,8 @@ class _FormUsahaState extends State<FormUsaha> {
       tampilPesan(context, pesan);
       Navigator.pop(context, true);
     } catch (e) {
+      // Kembalikan daftar izin agar "izin lain" tidak tercampur ke centang bila gagal.
+      _d.izin = _d.izin.where((j) => _jenisIzin.contains(j)).toSet();
       if (mounted) tampilPesan(context, e.toString());
     } finally {
       if (mounted) setState(() => _menyimpan = false);
@@ -214,7 +217,7 @@ class _FormUsahaState extends State<FormUsaha> {
                       _bagianIzin(),
                       _judul('3. Lokasi usaha', Icons.place_outlined),
                       _bagianLokasi(),
-                      _judul('4. Foto produk / tempat usaha', Icons.photo_library_outlined),
+                      _judul('4. Logo & foto', Icons.photo_library_outlined),
                       _bagianFoto(),
                       const SizedBox(height: 24),
                       FilledButton.icon(
@@ -243,57 +246,35 @@ class _FormUsahaState extends State<FormUsaha> {
         ]),
       );
 
+  Widget _subjudul(String t, [String? ket]) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+          if (ket != null) Text(ket, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        ]),
+      );
+
   String? _wajib(String? v, [int min = 2]) => (v ?? '').trim().length < min ? 'Wajib diisi' : null;
 
   Widget _bagianBrand() {
-    // Kategori utama sesuai jenis usaha; _d.kategoriId bisa kategori utama atau subkategorinya.
+    // Kategori utama (yang cocok dengan jenis usaha di atas); _d.kategoriId bisa kategori utama atau subkategorinya.
     final awal = _awal;
     final terpilih = awal?.cari(_d.kategoriId);
     final indukId = terpilih?.indukId ?? terpilih?.id;
     final kategori = awal?.utama(_d.jenis) ?? <Kategori>[];
     if (indukId != null && !kategori.any((k) => k.id == indukId)) {
-      // Kategori lama tidak cocok dengan jenis yang dipilih.
+      // Kategori lama yang kini tidak aktif.
       final lama = awal?.cari(indukId);
       if (lama != null) kategori.add(lama);
     }
     final sub = awal?.subDari(indukId) ?? <Kategori>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        InkWell(
-          onTap: () async {
-            final f = await _ambilGambar(maks: 800);
-            if (f != null) setState(() => _d.logo = f);
-          },
-          borderRadius: BorderRadius.circular(12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 80,
-              height: 80,
-              child: _d.logo != null
-                  ? Image.file(_d.logo!, fit: BoxFit.cover)
-                  : _logoLama != null
-                      ? GambarJaringan(_logoLama)
-                      : Container(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Icon(Icons.add_a_photo_outlined),
-                            Text('Logo', style: TextStyle(fontSize: 12)),
-                          ]),
-                        ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TextFormField(
-            controller: _nama,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nama brand / usaha *'),
-            validator: _wajib,
-          ),
-        ),
-      ]),
+      TextFormField(
+        controller: _nama,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Nama brand / usaha *'),
+        validator: _wajib,
+      ),
       const SizedBox(height: 12),
       SegmentedButton<String>(
         segments: const [
@@ -356,99 +337,49 @@ class _FormUsahaState extends State<FormUsaha> {
     ]);
   }
 
+  /// Perijinan cukup sudah / belum untuk setiap jenis izin.
   Widget _bagianIzin() {
-    final jenisIzin = _awal?.jenisIzin ?? const ['NIB', 'PIRT', 'Sertifikat Halal', 'Lainnya'];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_d.izin.isEmpty)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('Cantumkan izin yang dimiliki (NIB, PIRT, Halal, BPOM, dll). Usaha tanpa izin tetap boleh didaftarkan.',
-              style: TextStyle(fontSize: 13, color: Colors.black54)),
-        ),
-      for (final iz in _d.izin)
-        Card(
-          key: ObjectKey(iz),
-          margin: const EdgeInsets.only(bottom: 10),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: jenisIzin.contains(iz.jenis) ? iz.jenis : 'Lainnya',
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Jenis izin'),
-                    items: [for (final j in jenisIzin) DropdownMenuItem(value: j, child: Text(j))],
-                    onChanged: (v) => iz.jenis = v ?? iz.jenis,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Hapus izin',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => setState(() => _d.izin.remove(iz)),
-                ),
-              ]),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: TextFormField(
-                  initialValue: iz.nomor,
-                  decoration: const InputDecoration(labelText: 'Nomor izin *'),
-                  onChanged: (v) => iz.nomor = v.trim(),
-                  validator: (v) => _wajib(v, 3),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.event_outlined, size: 18),
-                  label: Text(iz.berlakuSampai == null ? 'Masa berlaku (opsional)' : 'Berlaku s/d ${iz.berlakuSampai}'),
-                  onPressed: () async {
-                    final skrg = DateTime.now();
-                    final t = await showDatePicker(
-                      context: context,
-                      firstDate: DateTime(skrg.year - 5),
-                      lastDate: DateTime(skrg.year + 30),
-                      initialDate: iz.berlakuSampai != null ? DateTime.tryParse(iz.berlakuSampai!) ?? skrg : skrg,
-                      helpText: 'Berlaku sampai',
-                    );
-                    if (t != null) {
-                      setState(() => iz.berlakuSampai =
-                          '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}');
-                    }
-                  },
-                ),
-                TextButton.icon(
-                  icon: Icon(iz.dokumenBaru != null || iz.adaDokumen ? Icons.check_circle : Icons.upload_file, size: 18),
-                  label: Text(iz.dokumenBaru != null
-                      ? 'Foto dokumen dipilih'
-                      : iz.adaDokumen
-                          ? 'Dokumen terunggah · ganti'
-                          : 'Foto dokumen izin'),
-                  onPressed: () async {
-                    final f = await _ambilGambar(maks: 2000);
-                    if (f != null) setState(() => iz.dokumenBaru = f);
-                  },
-                ),
-              ]),
-            ]),
-          ),
-        ),
-      OutlinedButton.icon(
-        onPressed: () => setState(() => _d.izin.add(Izin(jenis: jenisIzin.first, nomor: ''))),
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah perijinan'),
-      ),
       const Padding(
-        padding: EdgeInsets.only(top: 6),
-        child: Text('Foto dokumen izin hanya dilihat admin untuk verifikasi, tidak ditampilkan ke publik.',
-            style: TextStyle(fontSize: 12, color: Colors.black54)),
+        padding: EdgeInsets.only(bottom: 8),
+        child: Text('Tandai izin yang SUDAH dimiliki. Usaha yang belum punya izin tetap boleh didaftarkan.',
+            style: TextStyle(fontSize: 13, color: Colors.black54)),
+      ),
+      Card(
+        margin: EdgeInsets.zero,
+        child: Column(children: [
+          for (final j in _jenisIzin)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              child: Row(children: [
+                Expanded(child: Text(j, style: const TextStyle(fontSize: 15))),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Belum')),
+                    ButtonSegment(value: true, label: Text('Sudah')),
+                  ],
+                  selected: {_d.izin.contains(j)},
+                  onSelectionChanged: (s) => setState(() => s.first ? _d.izin.add(j) : _d.izin.remove(j)),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      TextFormField(
+        controller: _izinLain,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(
+          labelText: 'Izin lain yang sudah dimiliki (opsional)',
+          hintText: 'mis. SLHS, Izin Edar, pisahkan dengan koma',
+        ),
       ),
     ]);
   }
 
   Widget _bagianLokasi() {
-    final adaTitik = _d.lat != null && _d.lng != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextFormField(
         controller: _alamat,
@@ -489,90 +420,114 @@ class _FormUsahaState extends State<FormUsaha> {
       ),
       const SizedBox(height: 12),
       TextFormField(controller: _prov, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Provinsi')),
-      const SizedBox(height: 12),
+
+      _subjudul('Lokasi di Google Maps', 'Tautannya tidak ditampilkan. Pencari yang ingin datang akan memintanya lewat WhatsApp usaha Anda.'),
       Card(
         margin: EdgeInsets.zero,
-        child: ListTile(
-          leading: Icon(adaTitik ? Icons.location_on : Icons.location_off_outlined,
-              color: adaTitik ? Theme.of(context).colorScheme.primary : null),
-          title: Text(adaTitik ? 'Titik lokasi tersimpan' : 'Titik lokasi belum diambil'),
-          subtitle: Text(adaTitik
-              ? '${_d.lat!.toStringAsFixed(6)}, ${_d.lng!.toStringAsFixed(6)} · ketuk untuk cek di peta'
-              : 'Ambil saat Anda berada di tempat usaha, agar pencari bisa melihat rute & jarak.'),
-          onTap: adaTitik ? () => bukaPeta(lat: _d.lat, lng: _d.lng) : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(children: [
+            const Expanded(child: Text('Usaha sudah ada di Google Maps?', style: TextStyle(fontSize: 15))),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: const [
+                ButtonSegment(value: false, label: Text('Tidak')),
+                ButtonSegment(value: true, label: Text('Ada')),
+              ],
+              selected: {_d.adaMaps},
+              onSelectionChanged: (s) => setState(() => _d.adaMaps = s.first),
+            ),
+          ]),
         ),
       ),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-          child: FilledButton.tonalIcon(
-            onPressed: _cariGps ? null : _ambilGps,
-            icon: _cariGps
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.my_location),
-            label: Text(adaTitik ? 'Ambil ulang dari GPS' : 'Ambil lokasi dari GPS'),
+    ]);
+  }
+
+  Widget _kotakFoto({required Widget anak, required VoidCallback onHapus}) => Stack(children: [
+        ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 100, height: 100, child: anak)),
+        Positioned(
+          right: 2,
+          top: 2,
+          child: InkWell(
+            onTap: onHapus,
+            child: const CircleAvatar(radius: 13, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 16, color: Colors.white)),
           ),
         ),
-        if (adaTitik) ...[
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Hapus titik',
-            onPressed: () => setState(() {
-              _d.lat = null;
-              _d.lng = null;
-            }),
-            icon: const Icon(Icons.close),
-          ),
-        ],
-      ]),
+      ]);
+
+  Widget _tombolTambah(String label, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).colorScheme.outline)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.add_photo_alternate_outlined),
+            Text(label, style: const TextStyle(fontSize: 12), textAlign: TextAlign.center),
+          ]),
+        ),
+      );
+
+  Widget _galeri(String jenis) {
+    final lama = _fotoLama.where((f) => f.jenis == jenis).toList();
+    final baru = jenis == 'tempat' ? _d.fotoTempatBaru : _d.fotoBaru;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final f in lama)
+        _kotakFoto(
+          anak: GambarJaringan(f.url),
+          onHapus: () => setState(() {
+            _fotoLama.remove(f);
+            _d.hapusFoto.add(f.id);
+          }),
+        ),
+      for (final f in baru) _kotakFoto(anak: Image.file(f, fit: BoxFit.cover), onHapus: () => setState(() => baru.remove(f))),
+      if (_jumlah(jenis) < _maks(jenis)) _tombolTambah('Tambah', () => _tambahFoto(jenis)),
     ]);
   }
 
   Widget _bagianFoto() {
-    final maks = _awal?.maksFoto ?? 6;
-    Widget kotak({required Widget anak, required VoidCallback onHapus}) => Stack(children: [
-          ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 100, height: 100, child: anak)),
-          Positioned(
-            right: 2,
-            top: 2,
-            child: InkWell(
-              onTap: onHapus,
-              child: const CircleAvatar(radius: 13, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 16, color: Colors.white)),
-            ),
-          ),
-        ]);
+    final adaLogo = _d.logo != null || _logoLama != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('$_jumlahFoto / $maks foto. Foto pertama menjadi sampul.', style: const TextStyle(fontSize: 13, color: Colors.black54)),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final f in _fotoLama)
-          kotak(
-            anak: GambarJaringan(f.url),
-            onHapus: () => setState(() {
-              _fotoLama.remove(f);
-              _d.hapusFoto.add(f.id);
-            }),
-          ),
-        for (final f in _d.fotoBaru)
-          kotak(anak: Image.file(f, fit: BoxFit.cover), onHapus: () => setState(() => _d.fotoBaru.remove(f))),
-        if (_jumlahFoto < maks)
-          InkWell(
-            onTap: _tambahFoto,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
+      _subjudul('Logo usaha', 'Gambar persegi, tampil di kartu pencarian dan halaman usaha.'),
+      Row(children: [
+        InkWell(
+          onTap: _pilihLogo,
+          borderRadius: BorderRadius.circular(12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
               width: 100,
               height: 100,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Theme.of(context).colorScheme.outline),
-              ),
-              child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.add_photo_alternate_outlined),
-                Text('Tambah', style: TextStyle(fontSize: 12)),
-              ]),
+              child: _d.logo != null
+                  ? Image.file(_d.logo!, fit: BoxFit.cover)
+                  : _logoLama != null
+                      ? GambarJaringan(_logoLama)
+                      : Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Theme.of(context).colorScheme.outline),
+                          ),
+                          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(Icons.add_a_photo_outlined),
+                            Text('Logo', style: TextStyle(fontSize: 12)),
+                          ]),
+                        ),
             ),
           ),
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton.icon(
+          onPressed: _pilihLogo,
+          icon: const Icon(Icons.image_outlined),
+          label: Text(adaLogo ? 'Ganti logo' : 'Pilih logo'),
+        ),
       ]),
+      _subjudul('Foto produk / jasa (${_jumlah('produk')}/${_maks('produk')})', 'Barang yang dijual atau hasil pekerjaan. Foto pertama menjadi sampul.'),
+      _galeri('produk'),
+      _subjudul('Foto tempat usaha (${_jumlah('tempat')}/${_maks('tempat')})', 'Tampak depan toko/kios, papan nama, atau ruang usaha.'),
+      _galeri('tempat'),
     ]);
   }
 }

@@ -20,6 +20,7 @@ class GalatApi implements Exception {
 class Anggota {
   final int id;
   final String nama;
+  final String? username; // untuk masuk selain nomor HP
   final String noHp;
   final String? email;
   final String peran; // umum | pengusaha
@@ -34,6 +35,7 @@ class Anggota {
   Anggota({
     required this.id,
     required this.nama,
+    this.username,
     required this.noHp,
     this.email,
     required this.peran,
@@ -51,6 +53,7 @@ class Anggota {
   factory Anggota.dariJson(Map<String, dynamic> j) => Anggota(
         id: j['id'] as int,
         nama: j['nama'] as String,
+        username: j['username'] as String?,
         noHp: j['no_hp'] as String,
         email: j['email'] as String?,
         peran: j['peran'] as String,
@@ -299,7 +302,7 @@ class Izin {
   factory Izin.dariJson(Map<String, dynamic> j) => Izin(
         id: j['id'] as int?,
         jenis: j['jenis'] as String,
-        nomor: j['nomor'] as String,
+        nomor: (j['nomor'] as String?) ?? '',
         berlakuSampai: j['berlaku_sampai'] as String?,
         adaDokumen: j['ada_dokumen'] == true,
         dokumenUrl: j['dokumen_url'] as String?,
@@ -309,7 +312,8 @@ class Izin {
 class FotoUsaha {
   final int id;
   final String url;
-  FotoUsaha(this.id, this.url);
+  final String jenis; // produk | tempat
+  FotoUsaha(this.id, this.url, [this.jenis = 'produk']);
 }
 
 class Usaha {
@@ -321,6 +325,7 @@ class Usaha {
   final String? logo;
   final String kota;
   final String? kecamatan;
+  final bool adaMaps; // pemilik punya lokasi di Google Maps (diminta lewat WhatsApp)
   final double? lat;
   final double? lng;
   final String status;
@@ -349,6 +354,7 @@ class Usaha {
     this.logo,
     required this.kota,
     this.kecamatan,
+    this.adaMaps = false,
     this.lat,
     this.lng,
     required this.status,
@@ -379,6 +385,7 @@ class Usaha {
         logo: j['logo'] as String?,
         kota: j['kota'] as String,
         kecamatan: j['kecamatan'] as String?,
+        adaMaps: j['ada_maps'] == true,
         lat: (j['lat'] as num?)?.toDouble(),
         lng: (j['lng'] as num?)?.toDouble(),
         status: j['status'] as String,
@@ -395,7 +402,7 @@ class Usaha {
         milikSendiri: j['milik_sendiri'] == true,
         updatedAt: j['updated_at'] as String?,
         foto: ((j['foto'] as List?) ?? [])
-            .map((f) => FotoUsaha((f as Map)['id'] as int, f['url'] as String))
+            .map((f) => FotoUsaha((f as Map)['id'] as int, f['url'] as String, (f['jenis'] as String?) ?? 'produk'))
             .toList(),
         izin: ((j['izin'] as List?) ?? []).map((i) => Izin.dariJson(Map<String, dynamic>.from(i as Map))).toList(),
       );
@@ -420,12 +427,17 @@ class DataAwal {
   final List<String> kota;
   final List<String> jenisIzin;
   final int maksFoto;
-  DataAwal(this.kategori, this.kota, this.jenisIzin, this.maksFoto);
+  final int maksFotoTempat;
+  DataAwal(this.kategori, this.kota, this.jenisIzin, this.maksFoto, [this.maksFotoTempat = 3]);
 
-  /// Kategori utama yang cocok untuk jenis usaha / saringan ('' = semua).
-  List<Kategori> utama([String jenis = '']) => kategori
-      .where((k) => k.utama && (jenis.isEmpty || jenis == 'produk_jasa' || k.jenis == 'keduanya' || k.jenis == jenis))
-      .toList();
+  /// SEMUA kategori utama; yang paling cocok dengan jenis usaha ditaruh di atas.
+  /// Tidak ada yang disembunyikan, karena usaha makanan bisa juga jasa (katering) dan sebaliknya.
+  List<Kategori> utama([String jenis = '']) {
+    final semua = kategori.where((k) => k.utama).toList();
+    if (jenis.isEmpty || jenis == 'produk_jasa') return semua;
+    bool cocok(Kategori k) => k.jenis == 'keduanya' || k.jenis == jenis;
+    return [...semua.where(cocok), ...semua.where((k) => !cocok(k))];
+  }
 
   List<Kategori> subDari(int? indukId) => indukId == null ? [] : kategori.where((k) => k.indukId == indukId).toList();
 
@@ -457,12 +469,14 @@ class FormUsahaData {
   String kecamatan = '';
   String kota = '';
   String provinsi = '';
-  double? lat;
+  bool adaMaps = false; // punya lokasi di Google Maps? (tautannya tidak ditampilkan)
+  double? lat; // titik GPS bila tidak punya tautan Maps
   double? lng;
   File? logo;
-  List<File> fotoBaru = [];
+  List<File> fotoBaru = []; // foto produk
+  List<File> fotoTempatBaru = []; // foto tempat usaha
   List<int> hapusFoto = [];
-  List<Izin> izin = [];
+  Set<String> izin = {}; // izin yang SUDAH dimiliki, mis. {"NIB", "PIRT"}
 }
 
 // ---------------------------------------------------------------- layanan
@@ -625,6 +639,7 @@ class Api {
 
   Future<void> daftar({
     required String nama,
+    required String username,
     required String noHp,
     String email = '',
     required String password,
@@ -632,12 +647,13 @@ class Api {
     required int kelompok,
   }) async {
     final j = await _post('auth/daftar',
-        {'nama': nama, 'no_hp': noHp, 'email': email, 'password': password, 'peran': peran, 'kelompok': kelompok});
+        {'nama': nama, 'username': username, 'no_hp': noHp, 'email': email, 'password': password, 'peran': peran, 'kelompok': kelompok});
     await _simpanLogin(j);
   }
 
-  Future<void> masuk(String noHp, String password) async {
-    final j = await _post('auth/masuk', {'no_hp': noHp, 'password': password});
+  /// [login]: username atau nomor HP.
+  Future<void> masuk(String login, String password) async {
+    final j = await _post('auth/masuk', {'login': login, 'no_hp': login, 'password': password});
     await _simpanLogin(j);
   }
 
@@ -655,10 +671,12 @@ class Api {
     await keluarLokal();
   }
 
-  Future<void> ubahProfil({required String nama, String email = '', String? peran, String passwordLama = '', String passwordBaru = ''}) async {
+  Future<void> ubahProfil(
+      {required String nama, String email = '', String? username, String? peran, String passwordLama = '', String passwordBaru = ''}) async {
     final j = await _post('auth/profil', {
       'nama': nama,
       'email': email,
+      if (username != null && username.isNotEmpty) 'username': username,
       if (peran != null) 'peran': peran,
       'password_lama': passwordLama,
       'password_baru': passwordBaru,
@@ -678,6 +696,7 @@ class Api {
       (j['kota'] as List).map((k) => k.toString()).toList(),
       (j['jenis_izin'] as List).map((k) => k.toString()).toList(),
       j['maks_foto'] as int,
+      (j['maks_foto_tempat'] as num?)?.toInt() ?? 3,
     );
   }
 
@@ -934,30 +953,18 @@ class Api {
       'kecamatan': d.kecamatan,
       'kota': d.kota,
       'provinsi': d.provinsi,
+      'ada_maps': d.adaMaps ? '1' : '0',
       'lat': d.lat?.toString() ?? '',
       'lng': d.lng?.toString() ?? '',
       'hapus_foto': jsonEncode(d.hapusFoto),
+      'izin': jsonEncode(d.izin.toList()),
     });
-    final izin = <Map<String, dynamic>>[];
-    for (var n = 0; n < d.izin.length; n++) {
-      final iz = d.izin[n];
-      String? kunciFile;
-      if (iz.dokumenBaru != null) {
-        kunciFile = 'izin_file_$n';
-        req.files.add(await http.MultipartFile.fromPath(kunciFile, iz.dokumenBaru!.path));
-      }
-      izin.add({
-        if (iz.id != null) 'id': iz.id,
-        'jenis': iz.jenis,
-        'nomor': iz.nomor,
-        'berlaku_sampai': iz.berlakuSampai ?? '',
-        if (kunciFile != null) 'file': kunciFile,
-      });
-    }
-    req.fields['izin'] = jsonEncode(izin);
     if (d.logo != null) req.files.add(await http.MultipartFile.fromPath('logo', d.logo!.path));
     for (final f in d.fotoBaru) {
       req.files.add(await http.MultipartFile.fromPath('foto[]', f.path));
+    }
+    for (final f in d.fotoTempatBaru) {
+      req.files.add(await http.MultipartFile.fromPath('foto_tempat[]', f.path));
     }
     final j = await _kirimMultipart(req);
     return (j['pesan'] ?? 'Tersimpan.').toString();

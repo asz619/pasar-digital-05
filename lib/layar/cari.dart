@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
-import '../lokasi.dart';
+
 import '../widget.dart';
 import 'detail.dart';
 import 'promo.dart';
@@ -107,24 +107,6 @@ class _LayarCariState extends State<LayarCari> {
     _tunda = Timer(const Duration(milliseconds: 500), _muat);
   }
 
-  Future<void> _aturTerdekat(bool aktif) async {
-    if (!aktif) {
-      setState(() => _terdekat = false);
-      _muat();
-      return;
-    }
-    try {
-      final p = await ambilLokasi();
-      setState(() {
-        _lat = p.latitude;
-        _lng = p.longitude;
-        _terdekat = true;
-      });
-      _muat();
-    } catch (e) {
-      if (mounted) tampilPesan(context, e.toString());
-    }
-  }
 
   Future<void> _pilihKategori() async {
     final awal = _awal;
@@ -227,12 +209,7 @@ class _LayarCariState extends State<LayarCari> {
                       label: Text(j.$2),
                       selected: _jenis == j.$1,
                       onSelected: (_) {
-                        setState(() {
-                          _jenis = j.$1;
-                          // Kategori tidak cocok dengan jenis baru -> lepaskan (subkategori ikut jenis induknya).
-                          final k = _kategori;
-                          if (k != null && _jenis.isNotEmpty && k.jenis != 'keduanya' && k.jenis != _jenis) _kategori = null;
-                        });
+                        setState(() => _jenis = j.$1);
                         _muat();
                       },
                     ),
@@ -249,13 +226,7 @@ class _LayarCariState extends State<LayarCari> {
                   label: Text(_kota.isEmpty ? 'Kota' : _kota),
                   onPressed: _pilihKota,
                 ),
-                const SizedBox(width: 6),
-                FilterChip(
-                  avatar: const Icon(Icons.near_me_outlined, size: 18),
-                  label: const Text('Terdekat'),
-                  selected: _terdekat,
-                  onSelected: _aturTerdekat,
-                ),
+
               ],
             ),
           ),

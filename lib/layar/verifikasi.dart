@@ -287,7 +287,9 @@ class _LayarReviewState extends State<LayarReview> {
     final u = d.usaha;
     final teks = Theme.of(context).textTheme;
     final wilayah = [u.kelurahan, u.kecamatan, u.kota, u.provinsi].where((s) => s != null && s.isNotEmpty).join(', ');
+    // Urutan: logo, foto produk, foto tempat usaha (server sudah mengurutkan produk lalu tempat).
     final gambar = [if (u.logo != null) u.logo!, ...u.foto.map((f) => f.url)];
+    final jmlTempat = u.foto.where((f) => f.jenis == 'tempat').length;
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       Row(children: [
@@ -310,6 +312,14 @@ class _LayarReviewState extends State<LayarReview> {
           ),
         ),
       ],
+      if (gambar.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            '${u.logo != null ? 'Logo · ' : 'Belum ada logo · '}${u.foto.length - jmlTempat} foto produk · $jmlTempat foto tempat usaha',
+            style: teks.bodySmall,
+          ),
+        ),
       if (u.deskripsi.isNotEmpty) ...[const SizedBox(height: 12), Text(u.deskripsi)],
       const Divider(height: 28),
       Text('Pemilik', style: teks.titleMedium),
@@ -332,24 +342,21 @@ class _LayarReviewState extends State<LayarReview> {
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.place_outlined),
         title: Text(u.alamat),
-        subtitle: Text(wilayah + (u.lat == null ? '\nTitik GPS belum diisi' : '')),
-        trailing: const Icon(Icons.map_outlined),
-        onTap: () => bukaPeta(lat: u.lat, lng: u.lng, alamat: '${u.alamat}, $wilayah'),
+        subtitle: Text('$wilayah\nLokasi di Google Maps: ${u.adaMaps ? 'ada' : 'tidak ada'}'),
       ),
       if ((u.jamBuka ?? '').isNotEmpty)
         ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule), title: Text(u.jamBuka!)),
       const Divider(height: 28),
       Text('Perijinan', style: teks.titleMedium),
-      if (u.izin.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Belum ada perijinan yang dicantumkan.')),
+      if (u.izin.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Pemilik belum menandai izin apa pun (belum punya).')),
       for (final i in u.izin)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.description_outlined),
-          title: Text(i.jenis),
-          subtitle: Text(['No. ${i.nomor}', if (i.berlakuSampai != null) 's/d ${i.berlakuSampai}'].join(' · ')),
-          trailing: i.dokumenUrl == null
-              ? const Text('tanpa dokumen')
-              : TextButton(onPressed: () => bukaTautan(i.dokumenUrl!), child: const Text('Lihat dokumen')),
+          leading: const Icon(Icons.check_circle_outline, color: Color(0xFF0B6E4F)),
+          title: Text('${i.jenis} · sudah'),
+          // Nomor & dokumen hanya ada pada data lama.
+          subtitle: i.nomor.isEmpty ? null : Text(['No. ${i.nomor}', if (i.berlakuSampai != null) 's/d ${i.berlakuSampai}'].join(' · ')),
+          trailing: i.dokumenUrl == null ? null : TextButton(onPressed: () => bukaTautan(i.dokumenUrl!), child: const Text('Lihat dokumen')),
         ),
       const Divider(height: 28),
       Text('Keputusan', style: teks.titleMedium),

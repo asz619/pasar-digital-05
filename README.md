@@ -12,8 +12,8 @@ APK dibagikan langsung ke anggota grup dan tidak dipasang di Play Store.
 
 | Peran | Di mana | Bisa apa |
 |---|---|---|
-| **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, kota, atau yang terdekat. Bisa membuka detail, rute Google Maps, dan chat WhatsApp. |
-| **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, logo, kategori + subkategori, deskripsi, perijinan (NIB/PIRT/Halal/BPOM/dll. beserta foto dokumen), lokasi (alamat + titik GPS), dan maksimal 6 foto. Juga bisa membuat **promo** yang tampil di beranda semua anggota dan memasang **lowongan pekerjaan**. |
+| **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, dan kota. Bisa membuka detail dan chat WhatsApp pengusaha, termasuk untuk meminta lokasi Google Maps. |
+| **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, kategori + subkategori, deskripsi, perijinan (cukup tandai **sudah/belum** untuk NIB, PIRT, Halal, BPOM, dll.), lokasi (alamat + pilihan **ada/tidak ada di Google Maps**; lokasinya diminta pencari lewat WhatsApp), **logo**, maksimal 6 **foto produk**, dan maksimal 3 **foto tempat usaha**. Juga bisa membuat **promo** yang tampil di beranda semua anggota dan memasang **lowongan pekerjaan**. |
 | **Subadmin** | Aplikasi (menu **Verifikasi**) | Anggota Umum/Pengusaha biasa yang diangkat Admin, dengan satu akun yang sama. Tetap bisa mencari dan memasang usaha sendiri. Di menu Verifikasi ia menyetujui/menolak **pendaftar baru**, memverifikasi usaha (setujui, minta revisi, tolak, nonaktifkan), melihat dokumen izin, menurunkan promo yang tidak pantas, dan mengubah data anggota (nama, email, peran, aktif, reset password), **hanya untuk kelompoknya**. |
 | **Admin** | Panel web | Melihat semua kelompok. Menyetujui pendaftar (terutama di kelompok yang belum punya subadmin), mereview usaha, mengawasi promo, mengangkat/mencabut subadmin, memindah anggota ke kelompok lain, menonaktifkan anggota, mengelola kategori/subkategori dan akun admin, serta membaca log perubahan. |
 
@@ -85,10 +85,17 @@ Pengusaha simpan ─► MENUNGGU ─► subadmin kelompok / admin ─► DISETUJ
 DISETUJUI ─► diubah pemilik ─► MENUNGGU lagi    DISETUJUI ─► NONAKTIF (diturunkan admin)
 ```
 
-Logo dan foto usaha disimpan di `public/uploads/`. Foto dokumen izin disimpan di `writable/uploads/izin/`, yang tidak bisa diakses dari internet.
-- Admin membukanya lewat panel.
-- Subadmin membukanya dari aplikasi lewat tautan bertanda tangan yang hanya berlaku 30 menit.
-- Kunci tanda tangannya dibuat otomatis di `writable/kunci-tautan.key`.
+Logo dan foto usaha disimpan di `public/uploads/`.
+
+### Formulir usaha (sejak patch 004)
+
+- **Perijinan:** cukup tandai **Sudah / Belum** untuk setiap jenis izin (NIB, PIRT, Sertifikat Halal, BPOM, SIUP, IUMK, NPWP Usaha), ditambah kolom bebas untuk izin lain. Tidak ada lagi nomor dan unggahan dokumen. Dokumen dari data lama tetap bisa dibuka Admin di panel dan subadmin lewat tautan 30 menit; dokumen itu ada di `writable/uploads/izin/` dan tidak bisa diakses dari internet.
+- **Lokasi:** selain alamat, pemilik cukup memilih apakah usahanya **Ada / Tidak** di Google Maps. Tautan dan titik peta **tidak ditampilkan** di aplikasi. Bila "Ada", halaman usaha menampilkan "Lokasi tersedia di Google Maps", yang membuka WhatsApp ke pengusaha dengan pesan siap kirim untuk meminta lokasinya. Tombol Rute dan saringan **Terdekat** dihapus karena tidak ada lagi titik peta baru. Titik GPS dari data lama tetap tersimpan di database tetapi tidak dipakai.
+- **Logo & foto:** logo punya isian sendiri. **Foto produk / jasa** (maks. 6) dan **foto tempat usaha** (maks. 3) diunggah terpisah. Sampul usaha memakai foto produk pertama, dan halaman usaha punya bagian "Tempat usaha" sendiri.
+
+### Masuk dengan username
+
+Saat daftar, anggota membuat **username** (3–30 karakter: huruf kecil, angka, titik, garis bawah, wajib ada hurufnya). Di layar masuk, kolomnya **Username atau nomor HP**, jadi keduanya bisa dipakai. Anggota lama yang belum punya username bisa membuatnya di **Akun → Ubah profil**, dan tetap bisa masuk dengan nomor HP.
 
 ## Memasang server di gembalausaha.online
 
@@ -111,6 +118,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/001-kelompok.sql` | Kelompok 0–13, subadmin lewat aplikasi, log anggota. |
 | `patch/002-pendaftaran-subkategori-promo.sql` | Verifikasi pendaftaran (anggota lama otomatis disetujui), subkategori Makanan & Minuman, tabel promo. **Wajib** untuk gembalausaha.online yang dipasang 27 Nov 2026. |
 | `patch/003-informasi-lowongan.sql` | Tabel informasi dan lowongan. Jalankan setelah 002. |
+| `patch/004-username-maps-foto-izin.sql` | Username anggota, pilihan ada/tidak di Google Maps, jenis foto (produk/tempat), nomor izin jadi opsional. Jalankan setelah 003. |
 
 ## Build APK (GitHub Actions)
 
@@ -131,9 +139,9 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 
 | Endpoint | Fungsi |
 |---|---|
-| `POST api/auth/daftar` (wajib `kelompok` 0–13) · `masuk` · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
+| `POST api/auth/daftar` (wajib `kelompok` 0–13, `username`) · `masuk` (`login` = username atau nomor HP) · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
 | `GET api/kategori` | Daftar kategori (dengan `induk_id` untuk subkategori), kota, jenis izin |
-| `GET api/usaha?q=&jenis=&kategori_id=&kota=&lat=&lng=&urut=terdekat&hal=` | Pencarian usaha yang sudah disetujui |
+| `GET api/usaha?q=&jenis=&kategori_id=&kota=&hal=` | Pencarian usaha yang sudah disetujui |
 | `GET api/usaha/{id}` | Detail usaha |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |

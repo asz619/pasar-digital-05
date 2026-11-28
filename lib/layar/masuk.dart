@@ -20,6 +20,8 @@ class _LayarMasukState extends State<LayarMasuk> {
   int? _kelompok;
   final _form = GlobalKey<FormState>();
   final _nama = TextEditingController();
+  final _login = TextEditingController(); // masuk: username atau nomor HP
+  final _username = TextEditingController();
   final _hp = TextEditingController();
   final _email = TextEditingController();
   final _pass = TextEditingController();
@@ -34,7 +36,7 @@ class _LayarMasukState extends State<LayarMasuk> {
 
   @override
   void dispose() {
-    for (final c in [_nama, _hp, _email, _pass]) {
+    for (final c in [_nama, _login, _username, _hp, _email, _pass]) {
       c.dispose();
     }
     super.dispose();
@@ -47,6 +49,7 @@ class _LayarMasukState extends State<LayarMasuk> {
       if (_daftar) {
         await Api.i.daftar(
           nama: _nama.text.trim(),
+          username: _username.text.trim().toLowerCase(),
           noHp: _hp.text.trim(),
           email: _email.text.trim(),
           password: _pass.text,
@@ -54,7 +57,7 @@ class _LayarMasukState extends State<LayarMasuk> {
           kelompok: _kelompok!,
         );
       } else {
-        await Api.i.masuk(_hp.text.trim(), _pass.text);
+        await Api.i.masuk(_login.text.trim(), _pass.text);
       }
       if (!mounted) return;
       // Pendaftar baru menunggu verifikasi subadmin kelompoknya dulu.
@@ -126,16 +129,46 @@ class _LayarMasukState extends State<LayarMasuk> {
                       validator: (v) => (v ?? '').trim().length < 3 ? 'Nama minimal 3 huruf' : null,
                     ),
                     const SizedBox(height: 12),
+                    TextFormField(
+                      key: const ValueKey('username'),
+                      controller: _username,
+                      keyboardType: TextInputType.visiblePassword, // papan ketik huruf tanpa koreksi otomatis
+                      autocorrect: false,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Username (untuk masuk)',
+                        prefixIcon: Icon(Icons.alternate_email),
+                        helperText: 'Huruf kecil, angka, titik, atau garis bawah. Contoh: budi.santoso',
+                      ),
+                      validator: (v) {
+                        final u = (v ?? '').trim().toLowerCase();
+                        if (!RegExp(r'^[a-z0-9._]{3,30}$').hasMatch(u)) return '3–30 karakter: huruf kecil, angka, titik, garis bawah';
+                        if (!RegExp(r'[a-z]').hasMatch(u)) return 'Harus ada hurufnya';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      key: const ValueKey('hp'),
+                      controller: _hp,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(labelText: 'Nomor HP / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
+                      validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10 ? 'Nomor HP tidak valid' : null,
+                    ),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    TextFormField(
+                      key: const ValueKey('login'),
+                      controller: _login,
+                      keyboardType: TextInputType.visiblePassword,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(labelText: 'Username atau nomor HP', prefixIcon: Icon(Icons.person_outline)),
+                      validator: (v) => (v ?? '').trim().length < 3 ? 'Isi username atau nomor HP' : null,
+                    ),
+                    const SizedBox(height: 12),
                   ],
-                  TextFormField(
-                    key: const ValueKey('hp'),
-                    controller: _hp,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Nomor HP / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
-                    validator: (v) => (v ?? '').replaceAll(RegExp(r'\D'), '').length < 10 ? 'Nomor HP tidak valid' : null,
-                  ),
-                  const SizedBox(height: 12),
                   if (_daftar) ...[
                     TextFormField(
                       key: const ValueKey('email'),

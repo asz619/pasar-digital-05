@@ -52,7 +52,10 @@ class _LayarDetailState extends State<LayarDetail> {
 
   Widget _isi(Usaha u) {
     final teks = Theme.of(context).textTheme;
-    final gambar = u.foto.map((f) => f.url).toList();
+    // Sampul: foto produk (bila tidak ada: foto tempat, lalu logo). Foto tempat usaha juga punya bagian sendiri.
+    final fotoTempat = u.foto.where((f) => f.jenis == 'tempat').map((f) => f.url).toList();
+    final gambar = u.foto.where((f) => f.jenis != 'tempat').map((f) => f.url).toList();
+    if (gambar.isEmpty) gambar.addAll(fotoTempat);
     if (gambar.isEmpty && u.logo != null) gambar.add(u.logo!);
     final wilayah = [u.kelurahan, u.kecamatan, u.kota, u.provinsi].where((s) => s != null && s.isNotEmpty).join(', ');
 
@@ -135,22 +138,47 @@ class _LayarDetailState extends State<LayarDetail> {
               leading: const Icon(Icons.place_outlined),
               title: Text(u.alamat),
               subtitle: Text(wilayah),
-              trailing: const Icon(Icons.map_outlined),
-              onTap: () => bukaPeta(lat: u.lat, lng: u.lng, alamat: '${u.alamat}, $wilayah'),
             ),
+            // Lokasi peta tidak ditampilkan: pencari memintanya langsung ke pengusaha lewat WhatsApp.
+            if (u.adaMaps && (u.noWa ?? '').isNotEmpty)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.map_outlined, color: Color(0xFF0B6E4F)),
+                title: const Text('Lokasi tersedia di Google Maps'),
+                subtitle: const Text('Ketuk untuk minta lokasinya lewat WhatsApp'),
+                trailing: const Icon(Icons.chat_outlined, color: Color(0xFF25D366)),
+                onTap: () => bukaWa(u.noWa!, 'Halo ${u.namaBrand}, saya lihat usaha Anda di aplikasi Pasar Digital 05. Boleh minta lokasi Google Maps-nya?'),
+              ),
             if ((u.jamBuka ?? '').isNotEmpty)
               ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule), title: Text(u.jamBuka!)),
             if (u.pemilik != null)
               ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_outline), title: Text('Pemilik: ${u.pemilik}')),
-            if (u.izin.isNotEmpty) ...[
+            if (fotoTempat.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('Perijinan usaha', style: teks.titleMedium),
+              Text('Tempat usaha', style: teks.titleMedium),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 110,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: fotoTempat.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => GestureDetector(
+                    onTap: () => _lihatFoto(fotoTempat, i),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(10), child: GambarJaringan(fotoTempat[i], lebar: 140, tinggi: 110)),
+                  ),
+                ),
+              ),
+            ],
+            if (u.izin.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Perijinan yang sudah dimiliki', style: teks.titleMedium),
               for (final i in u.izin)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.description_outlined),
+                  leading: const Icon(Icons.check_circle_outline, color: Color(0xFF0B6E4F)),
                   title: Text(i.jenis),
-                  subtitle: Text(['No. ${i.nomor}', if (i.berlakuSampai != null) 'berlaku s/d ${_tgl(i.berlakuSampai!)}'].join(' · ')),
+                  subtitle: i.berlakuSampai == null ? null : Text('berlaku s/d ${_tgl(i.berlakuSampai!)}'),
                 ),
             ],
           ]),
@@ -162,18 +190,8 @@ class _LayarDetailState extends State<LayarDetail> {
         bottom: 16,
         child: SafeArea(
           child: Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: Theme.of(context).colorScheme.surface),
-                onPressed: () => bukaPeta(lat: u.lat, lng: u.lng, alamat: '${u.alamat}, $wilayah'),
-                icon: const Icon(Icons.directions),
-                label: const Text('Rute'),
-              ),
-            ),
             if ((u.noWa ?? '').isNotEmpty) ...[
-              const SizedBox(width: 12),
               Expanded(
-                flex: 2,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF25D366)),
                   onPressed: () => bukaWa(u.noWa!, 'Halo ${u.namaBrand}, saya lihat usaha Anda di aplikasi Pasar Digital 05. '),

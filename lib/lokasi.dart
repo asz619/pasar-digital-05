@@ -31,5 +31,6 @@ Future<bool> bukaPeta({double? lat, double? lng, String alamat = ''}) {
   return bukaTautan('https://www.google.com/maps/search/?api=1&query=$q');
 }
 
+
 Future<bool> bukaWa(String nomor, String pesan) =>
     bukaTautan('https://wa.me/$nomor?text=${Uri.encodeComponent(pesan)}');

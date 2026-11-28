@@ -25,6 +25,8 @@ class Anggota {
   final String peran; // umum | pengusaha
   final int kelompok; // 0 - kelompokMaks
   final bool subadmin; // diangkat Admin: memverifikasi usaha & mengurus anggota kelompoknya
+  final String statusDaftar; // menunggu | disetujui | ditolak (diverifikasi subadmin kelompok)
+  final String? catatanDaftar; // alasan bila ditolak
   // Hanya terisi di daftar anggota menu Verifikasi.
   final bool aktif;
   final int jmlUsaha;
@@ -37,11 +39,14 @@ class Anggota {
     required this.peran,
     this.kelompok = 0,
     this.subadmin = false,
+    this.statusDaftar = 'disetujui',
+    this.catatanDaftar,
     this.aktif = true,
     this.jmlUsaha = 0,
   });
 
   bool get pengusaha => peran == 'pengusaha';
+  bool get disetujui => statusDaftar == 'disetujui';
 
   factory Anggota.dariJson(Map<String, dynamic> j) => Anggota(
         id: j['id'] as int,
@@ -51,6 +56,8 @@ class Anggota {
         peran: j['peran'] as String,
         kelompok: (j['kelompok'] as num?)?.toInt() ?? 0,
         subadmin: j['subadmin'] == true,
+        statusDaftar: (j['status_daftar'] as String?) ?? 'disetujui',
+        catatanDaftar: j['catatan_daftar'] as String?,
         aktif: j['aktif'] != false,
         jmlUsaha: (j['jml_usaha'] as num?)?.toInt() ?? 0,
       );
@@ -89,8 +96,83 @@ const kelompokMaks = 13;
 class Kategori {
   final int id;
   final String nama;
-  final String jenis; // produk | jasa | keduanya
-  Kategori(this.id, this.nama, this.jenis);
+  final String jenis; // produk | jasa | keduanya (subkategori ikut induknya)
+  final int? indukId; // terisi = subkategori, mis. Makanan & Minuman > Snack & Camilan
+  Kategori(this.id, this.nama, this.jenis, [this.indukId]);
+
+  bool get utama => indukId == null;
+}
+
+/// Promo pengusaha yang tampil di beranda.
+class Promo {
+  final int id;
+  final int usahaId;
+  final String namaBrand;
+  final String? logo;
+  final String kota;
+  final String judul;
+  final String deskripsi;
+  final String? gambar;
+  final String mulai; // yyyy-mm-dd
+  final String selesai;
+  final String status; // tayang | diturunkan
+  final String keadaan; // berjalan | terjadwal | selesai | diturunkan | menunggu_usaha
+  final String? catatan;
+  final bool milikSendiri;
+
+  Promo({
+    required this.id,
+    required this.usahaId,
+    required this.namaBrand,
+    this.logo,
+    required this.kota,
+    required this.judul,
+    this.deskripsi = '',
+    this.gambar,
+    required this.mulai,
+    required this.selesai,
+    required this.status,
+    required this.keadaan,
+    this.catatan,
+    this.milikSendiri = false,
+  });
+
+  factory Promo.dariJson(Map<String, dynamic> j) => Promo(
+        id: j['id'] as int,
+        usahaId: j['usaha_id'] as int,
+        namaBrand: j['nama_brand'] as String,
+        logo: j['logo'] as String?,
+        kota: (j['kota'] as String?) ?? '',
+        judul: j['judul'] as String,
+        deskripsi: (j['deskripsi'] as String?) ?? '',
+        gambar: j['gambar'] as String?,
+        mulai: j['mulai'] as String,
+        selesai: j['selesai'] as String,
+        status: j['status'] as String,
+        keadaan: j['keadaan'] as String,
+        catatan: j['catatan'] as String?,
+        milikSendiri: j['milik_sendiri'] == true,
+      );
+}
+
+const Map<String, String> labelKeadaanPromo = {
+  'berjalan': 'Sedang tayang',
+  'terjadwal': 'Terjadwal',
+  'selesai': 'Selesai',
+  'diturunkan': 'Diturunkan',
+  'menunggu_usaha': 'Menunggu usaha disetujui',
+};
+
+/// Data promo yang dikirim dari formulir.
+class FormPromoData {
+  int? id;
+  int? usahaId;
+  String judul = '';
+  String deskripsi = '';
+  DateTime? mulai;
+  DateTime? selesai;
+  File? gambar;
+  bool hapusGambar = false;
 }
 
 class Izin {
@@ -229,6 +311,20 @@ class DataAwal {
   final List<String> jenisIzin;
   final int maksFoto;
   DataAwal(this.kategori, this.kota, this.jenisIzin, this.maksFoto);
+
+  /// Kategori utama yang cocok untuk jenis usaha / saringan ('' = semua).
+  List<Kategori> utama([String jenis = '']) => kategori
+      .where((k) => k.utama && (jenis.isEmpty || jenis == 'produk_jasa' || k.jenis == 'keduanya' || k.jenis == jenis))
+      .toList();
+
+  List<Kategori> subDari(int? indukId) => indukId == null ? [] : kategori.where((k) => k.indukId == indukId).toList();
+
+  Kategori? cari(int? id) {
+    for (final k in kategori) {
+      if (k.id == id) return k;
+    }
+    return null;
+  }
 }
 
 class HasilCari {
@@ -374,6 +470,13 @@ class Api {
     await _simpanLogin(j);
   }
 
+  /// Ambil ulang profil (mis. untuk melihat apakah pendaftaran sudah disetujui).
+  Future<Anggota> segarkanSaya() async {
+    final j = await _get('auth/saya');
+    await _simpanSaya(j['anggota']);
+    return saya!;
+  }
+
   Future<void> keluar() async {
     try {
       await _post('auth/keluar', {});
@@ -398,7 +501,9 @@ class Api {
     if (_dataAwal != null && !segarkan) return _dataAwal!;
     final j = await _get('kategori');
     return _dataAwal = DataAwal(
-      (j['kategori'] as List).map((k) => Kategori(k['id'] as int, k['nama'] as String, k['jenis'] as String)).toList(),
+      (j['kategori'] as List)
+          .map((k) => Kategori(k['id'] as int, k['nama'] as String, k['jenis'] as String, k['induk_id'] as int?))
+          .toList(),
       (j['kota'] as List).map((k) => k.toString()).toList(),
       (j['jenis_izin'] as List).map((k) => k.toString()).toList(),
       j['maks_foto'] as int,
@@ -427,7 +532,39 @@ class Api {
 
   Future<Map<String, int>> ringkasanVerifikasi() async {
     final j = await _get('verifikasi/ringkasan');
-    return (j['jumlah'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
+    return {
+      ...(j['jumlah'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
+      'pendaftar': (j['pendaftar'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  /// Pendaftar baru di kelompok subadmin. status: menunggu | ditolak.
+  Future<(List<Anggota>, bool)> pendaftarKelompok({String status = 'menunggu', int hal = 1}) async {
+    final j = await _get('verifikasi/pendaftar?status=$status&hal=$hal');
+    return (
+      (j['anggota'] as List).map((a) => Anggota.dariJson(Map<String, dynamic>.from(a as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  /// aksi: setujui | tolak. Tercatat di log.
+  Future<String> putuskanPendaftar(int id, String aksi, String catatan) async {
+    final j = await _post('verifikasi/pendaftar/$id', {'aksi': aksi, 'catatan': catatan});
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<(List<Promo>, bool)> promoKelompok({int hal = 1}) async {
+    final j = await _get('verifikasi/promo?hal=$hal');
+    return (
+      (j['promo'] as List).map((p) => Promo.dariJson(Map<String, dynamic>.from(p as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  /// aksi: turunkan | tayangkan.
+  Future<String> aturPromo(int id, String aksi, String catatan) async {
+    final j = await _post('verifikasi/promo/$id', {'aksi': aksi, 'catatan': catatan});
+    return (j['pesan'] ?? 'Tersimpan.').toString();
   }
 
   Future<HasilCari> daftarVerifikasi({String status = '', String q = '', int hal = 1}) async {
@@ -504,6 +641,55 @@ class Api {
     await _post('usaha-saya/hapus', {'id': id});
   }
 
+  // ---- promo
+
+  /// Promo yang sedang berjalan, untuk beranda (urutan acak dari server).
+  Future<List<Promo>> promoBerjalan() async {
+    final j = await _get('promo');
+    return (j['promo'] as List).map((p) => Promo.dariJson(Map<String, dynamic>.from(p as Map))).toList();
+  }
+
+  Future<List<Promo>> promoSaya() async {
+    final j = await _get('promo-saya');
+    return (j['promo'] as List).map((p) => Promo.dariJson(Map<String, dynamic>.from(p as Map))).toList();
+  }
+
+  Future<void> hapusPromo(int id) async {
+    await _post('promo-saya/hapus', {'id': id});
+  }
+
+  Future<String> simpanPromo(FormPromoData d) async {
+    String tgl(DateTime t) => '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+    final req = http.MultipartRequest('POST', Uri.parse('$alamatApi/promo-saya/simpan'));
+    req.headers.addAll(_header);
+    req.fields.addAll({
+      'id': d.id?.toString() ?? '',
+      'usaha_id': d.usahaId?.toString() ?? '',
+      'judul': d.judul,
+      'deskripsi': d.deskripsi,
+      'mulai': d.mulai != null ? tgl(d.mulai!) : '',
+      'selesai': d.selesai != null ? tgl(d.selesai!) : '',
+      'hapus_gambar': d.hapusGambar ? '1' : '',
+    });
+    if (d.gambar != null) req.files.add(await http.MultipartFile.fromPath('gambar', d.gambar!.path));
+    final j = await _kirimMultipart(req);
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<Map<String, dynamic>> _kirimMultipart(http.MultipartRequest req) async {
+    try {
+      final s = await req.send().timeout(const Duration(seconds: 120));
+      final r = await http.Response.fromStream(s);
+      return await _olah(r);
+    } on SocketException {
+      throw GalatApi('Tidak ada koneksi internet.');
+    } on GalatApi {
+      rethrow;
+    } catch (e) {
+      throw GalatApi('Gagal mengunggah. Periksa koneksi lalu coba lagi.');
+    }
+  }
+
   Future<String> simpanUsaha(FormUsahaData d) async {
     final req = http.MultipartRequest('POST', Uri.parse('$alamatApi/usaha-saya/simpan'));
     req.headers.addAll(_header);
@@ -545,17 +731,7 @@ class Api {
     for (final f in d.fotoBaru) {
       req.files.add(await http.MultipartFile.fromPath('foto[]', f.path));
     }
-    try {
-      final s = await req.send().timeout(const Duration(seconds: 120));
-      final r = await http.Response.fromStream(s);
-      final j = await _olah(r);
-      return (j['pesan'] ?? 'Tersimpan.').toString();
-    } on SocketException {
-      throw GalatApi('Tidak ada koneksi internet.');
-    } on GalatApi {
-      rethrow;
-    } catch (e) {
-      throw GalatApi('Gagal mengunggah. Periksa koneksi lalu coba lagi.');
-    }
+    final j = await _kirimMultipart(req);
+    return (j['pesan'] ?? 'Tersimpan.').toString();
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widget.dart';
 import 'beranda.dart';
+import 'menunggu.dart';
 
 class LayarMasuk extends StatefulWidget {
   const LayarMasuk({super.key});
@@ -48,7 +49,9 @@ class _LayarMasukState extends State<LayarMasuk> {
         await Api.i.masuk(_hp.text.trim(), _pass.text);
       }
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const Beranda()));
+      // Pendaftar baru menunggu verifikasi subadmin kelompoknya dulu.
+      Navigator.of(context).pushReplacement(MaterialPageRoute(
+          builder: (_) => (Api.i.saya?.disetujui ?? false) ? const Beranda() : const LayarMenunggu()));
     } catch (e) {
       if (mounted) tampilPesan(context, e.toString());
     } finally {

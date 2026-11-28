@@ -4,6 +4,7 @@ import '../api.dart';
 import '../widget.dart';
 import 'detail.dart';
 import 'form_usaha.dart';
+import 'promo.dart';
 
 class LayarUsahaSaya extends StatefulWidget {
   final VoidCallback onJadiPengusaha;
@@ -68,7 +69,17 @@ class _LayarUsahaSayaState extends State<LayarUsahaSaya> {
   Widget build(BuildContext context) {
     final pengusaha = Api.i.saya?.pengusaha ?? false;
     return Scaffold(
-      appBar: AppBar(title: const Text('Usaha Saya')),
+      appBar: AppBar(
+        title: const Text('Usaha Saya'),
+        actions: [
+          if (pengusaha)
+            TextButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LayarPromoSaya())),
+              icon: const Icon(Icons.local_offer_outlined),
+              label: const Text('Promo'),
+            ),
+        ],
+      ),
       floatingActionButton: pengusaha
           ? FloatingActionButton.extended(onPressed: () => _bukaForm(), icon: const Icon(Icons.add_business), label: const Text('Tambah usaha'))
           : null,

@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../lokasi.dart';
 import '../widget.dart';
+import 'verifikasi_tambahan.dart';
 
-/// Menu khusus subadmin: verifikasi usaha, urus anggota, dan log perubahan
+/// Menu khusus subadmin: verifikasi pendaftar & usaha, awasi promo, urus anggota, dan log perubahan
 /// — semuanya hanya untuk kelompoknya sendiri.
 class LayarVerifikasi extends StatelessWidget {
   const LayarVerifikasi({super.key});
@@ -13,17 +14,19 @@ class LayarVerifikasi extends StatelessWidget {
   Widget build(BuildContext context) {
     final kelompok = Api.i.saya?.kelompok ?? 0;
     return DefaultTabController(
-      length: 3,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text('Verifikasi · Kelompok $kelompok'),
-          bottom: const TabBar(tabs: [
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: 'Pendaftar'),
             Tab(text: 'Usaha'),
+            Tab(text: 'Promo'),
             Tab(text: 'Anggota'),
             Tab(text: 'Log'),
           ]),
         ),
-        body: const TabBarView(children: [_TabUsaha(), _TabAnggota(), _TabLog()]),
+        body: const TabBarView(children: [TabPendaftar(), _TabUsaha(), TabPromoKelompok(), _TabAnggota(), _TabLog()]),
       ),
     );
   }
@@ -540,6 +543,7 @@ class _TabAnggotaState extends State<_TabAnggota> with AutomaticKeepAliveClientM
           a.pengusaha ? 'Pengusaha · ${a.jmlUsaha} usaha' : 'Umum',
           if (a.subadmin) 'Subadmin',
           if (!a.aktif) 'NONAKTIF',
+          if (!a.disetujui) a.statusDaftar == 'ditolak' ? 'PENDAFTARAN DITOLAK' : 'BELUM DIVERIFIKASI',
         ].join(' · ');
         return ListTile(
           leading: CircleAvatar(child: Text(a.nama.isNotEmpty ? a.nama[0].toUpperCase() : '?')),

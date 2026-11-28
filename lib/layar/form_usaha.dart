@@ -246,15 +246,17 @@ class _FormUsahaState extends State<FormUsaha> {
   String? _wajib(String? v, [int min = 2]) => (v ?? '').trim().length < min ? 'Wajib diisi' : null;
 
   Widget _bagianBrand() {
-    final kategori = (_awal?.kategori ?? []).where((k) {
-      if (_d.jenis == 'produk_jasa' || k.jenis == 'keduanya') return true;
-      return k.jenis == _d.jenis;
-    }).toList();
-    if (_d.kategoriId != null && !kategori.any((k) => k.id == _d.kategoriId)) {
+    // Kategori utama sesuai jenis usaha; _d.kategoriId bisa kategori utama atau subkategorinya.
+    final awal = _awal;
+    final terpilih = awal?.cari(_d.kategoriId);
+    final indukId = terpilih?.indukId ?? terpilih?.id;
+    final kategori = awal?.utama(_d.jenis) ?? <Kategori>[];
+    if (indukId != null && !kategori.any((k) => k.id == indukId)) {
       // Kategori lama tidak cocok dengan jenis yang dipilih.
-      final lama = _awal?.kategori.where((k) => k.id == _d.kategoriId).toList() ?? [];
-      kategori.addAll(lama);
+      final lama = awal?.cari(indukId);
+      if (lama != null) kategori.add(lama);
     }
+    final sub = awal?.subDari(indukId) ?? <Kategori>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         InkWell(
@@ -304,14 +306,28 @@ class _FormUsahaState extends State<FormUsaha> {
       ),
       const SizedBox(height: 12),
       DropdownButtonFormField<int>(
-        key: ValueKey('kat-${_d.jenis}'),
-        initialValue: kategori.any((k) => k.id == _d.kategoriId) ? _d.kategoriId : null,
+        key: ValueKey('kat-${_d.jenis}-$indukId'),
+        initialValue: kategori.any((k) => k.id == indukId) ? indukId : null,
         isExpanded: true,
         decoration: const InputDecoration(labelText: 'Kategori *'),
         items: [for (final k in kategori) DropdownMenuItem(value: k.id, child: Text(k.nama))],
         onChanged: (v) => setState(() => _d.kategoriId = v),
         validator: (v) => v == null ? 'Pilih kategori' : null,
       ),
+      if (sub.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        DropdownButtonFormField<int>(
+          key: ValueKey('sub-$indukId'),
+          initialValue: sub.any((k) => k.id == _d.kategoriId) ? _d.kategoriId : indukId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Subkategori'),
+          items: [
+            DropdownMenuItem(value: indukId, child: const Text('Lainnya / campuran')),
+            for (final k in sub) DropdownMenuItem(value: k.id, child: Text(k.nama)),
+          ],
+          onChanged: (v) => setState(() => _d.kategoriId = v),
+        ),
+      ],
       const SizedBox(height: 12),
       TextFormField(
         controller: _deskripsi,

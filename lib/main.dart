@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'layar/beranda.dart';
 import 'layar/masuk.dart';
+import 'layar/menunggu.dart';
 
 const Color warnaUtama = Color(0xFF0B6E4F);
 
@@ -25,7 +26,11 @@ class AplikasiPasar extends StatelessWidget {
         useMaterial3: true,
         inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true),
       ),
-      home: Api.i.sudahMasuk ? const Beranda() : const LayarMasuk(),
+      home: !Api.i.sudahMasuk
+          ? const LayarMasuk()
+          : Api.i.saya!.disetujui
+              ? const Beranda()
+              : const LayarMenunggu(),
     );
   }
 }

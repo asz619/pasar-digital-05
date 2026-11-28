@@ -6,6 +6,7 @@ import '../api.dart';
 import '../lokasi.dart';
 import '../widget.dart';
 import 'detail.dart';
+import 'promo.dart';
 
 class LayarCari extends StatefulWidget {
   const LayarCari({super.key});
@@ -28,6 +29,7 @@ class _LayarCariState extends State<LayarCari> {
   double? _lng;
 
   final List<Usaha> _hasil = [];
+  List<Promo> _promo = [];
   int _hal = 1;
   bool _adaLagi = false;
   bool _memuat = false;
@@ -45,7 +47,17 @@ class _LayarCariState extends State<LayarCari> {
     Api.i.dataAwal().then((d) {
       if (mounted) setState(() => _awal = d);
     }).catchError((_) {});
+    _muatPromo();
     _muat();
+  }
+
+  Future<void> _muatPromo() async {
+    try {
+      final p = await Api.i.promoBerjalan();
+      if (mounted) setState(() => _promo = p);
+    } catch (_) {
+      // Promo hanya pelengkap; pencarian tetap jalan walau promo gagal dimuat.
+    }
   }
 
   @override
@@ -117,23 +129,32 @@ class _LayarCariState extends State<LayarCari> {
   Future<void> _pilihKategori() async {
     final awal = _awal;
     if (awal == null) return;
-    final daftar = awal.kategori.where((k) {
-      if (_jenis.isEmpty) return true;
-      return k.jenis == 'keduanya' || k.jenis == _jenis;
-    }).toList();
+    // Kategori utama, masing-masing diikuti subkategorinya (menjorok).
+    final daftar = awal.utama(_jenis);
     final hasil = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (c) => ListView(
         shrinkWrap: true,
         children: [
           ListTile(title: const Text('Semua kategori'), onTap: () => Navigator.pop(c, 'semua')),
-          for (final k in daftar)
+          for (final k in daftar) ...[
             ListTile(
-              title: Text(k.nama),
+              title: Text(k.nama, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: awal.subDari(k.id).isEmpty ? null : const Text('Semua subkategori'),
               trailing: _kategori?.id == k.id ? const Icon(Icons.check) : null,
               onTap: () => Navigator.pop(c, k),
             ),
+            for (final s in awal.subDari(k.id))
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 40, right: 16),
+                dense: true,
+                title: Text(s.nama),
+                trailing: _kategori?.id == s.id ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(c, s),
+              ),
+          ],
         ],
       ),
     );
@@ -208,7 +229,7 @@ class _LayarCariState extends State<LayarCari> {
                       onSelected: (_) {
                         setState(() {
                           _jenis = j.$1;
-                          // Kategori tidak cocok dengan jenis baru -> lepaskan.
+                          // Kategori tidak cocok dengan jenis baru -> lepaskan (subkategori ikut jenis induknya).
                           final k = _kategori;
                           if (k != null && _jenis.isNotEmpty && k.jenis != 'keduanya' && k.jenis != _jenis) _kategori = null;
                         });
@@ -244,29 +265,47 @@ class _LayarCariState extends State<LayarCari> {
     );
   }
 
+  /// Promo tampil di atas hasil hanya saat belum ada kata kunci/saringan (tampilan beranda).
+  bool get _tampilPromo =>
+      _promo.isNotEmpty && _q.text.trim().isEmpty && _jenis.isEmpty && _kategori == null && _kota.isEmpty && !_terdekat;
+
+  Future<void> _segarkanSemua() async {
+    await Future.wait([_muatPromo(), _muat()]);
+  }
+
   Widget _isi() {
-    if (_hasil.isEmpty && _memuat) return const Center(child: CircularProgressIndicator());
-    if (_hasil.isEmpty && _galat != null) {
-      return PesanKosong(
+    Widget? keadaan;
+    if (_hasil.isEmpty && _memuat) {
+      keadaan = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+    } else if (_hasil.isEmpty && _galat != null) {
+      keadaan = PesanKosong(
         ikon: Icons.wifi_off,
         judul: _galat!,
         aksi: OutlinedButton(onPressed: _muat, child: const Text('Coba lagi')),
       );
-    }
-    if (_hasil.isEmpty) {
-      return const PesanKosong(
+    } else if (_hasil.isEmpty) {
+      keadaan = const PesanKosong(
         ikon: Icons.search_off,
         judul: 'Belum ada usaha yang cocok',
         keterangan: 'Coba kata kunci lain atau hapus filter.',
       );
     }
+    final atas = _tampilPromo ? 1 : 0;
+    if (keadaan != null) {
+      return RefreshIndicator(
+        onRefresh: _segarkanSemua,
+        child: ListView(children: [if (atas == 1) PitaPromo(promo: _promo), keadaan]),
+      );
+    }
     return RefreshIndicator(
-      onRefresh: () => _muat(),
+      onRefresh: _segarkanSemua,
       child: ListView.builder(
         controller: _gulir,
         padding: const EdgeInsets.only(bottom: 16),
-        itemCount: _hasil.length + (_adaLagi ? 1 : 0),
-        itemBuilder: (c, i) {
+        itemCount: atas + _hasil.length + (_adaLagi ? 1 : 0),
+        itemBuilder: (c, n) {
+          if (n < atas) return PitaPromo(promo: _promo);
+          final i = n - atas;
           if (i >= _hasil.length) {
             return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
           }

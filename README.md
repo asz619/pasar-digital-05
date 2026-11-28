@@ -13,11 +13,36 @@ APK dibagikan langsung ke anggota grup dan tidak dipasang di Play Store.
 | Peran | Di mana | Bisa apa |
 |---|---|---|
 | **Umum** (pencari) | Aplikasi | Mencari usaha berdasarkan kata kunci, jenis produk/jasa, kategori, kota, atau yang terdekat. Bisa membuka detail, rute Google Maps, dan chat WhatsApp. |
-| **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, logo, kategori, deskripsi, perijinan (NIB/PIRT/Halal/BPOM/dll. beserta foto dokumen), lokasi (alamat + titik GPS), dan maksimal 6 foto. |
-| **Subadmin** | Aplikasi (menu **Verifikasi**) | Anggota Umum/Pengusaha biasa yang diangkat Admin, dengan satu akun yang sama. Tetap bisa mencari dan memasang usaha sendiri. Di menu Verifikasi ia memverifikasi usaha (setujui, minta revisi, tolak, nonaktifkan), melihat dokumen izin, dan mengubah data anggota (nama, email, peran, aktif, reset password), **hanya untuk kelompoknya**. |
-| **Admin** | Panel web | Melihat semua kelompok. Mereview usaha, mengangkat/mencabut subadmin, memindah anggota ke kelompok lain, menonaktifkan anggota, mengelola kategori dan akun admin, serta membaca log perubahan. |
+| **Pengusaha** | Aplikasi | Semua yang bisa dilakukan Umum, ditambah mendaftarkan **1 usaha atau lebih**: brand, logo, kategori + subkategori, deskripsi, perijinan (NIB/PIRT/Halal/BPOM/dll. beserta foto dokumen), lokasi (alamat + titik GPS), dan maksimal 6 foto. Juga bisa membuat **promo** yang tampil di beranda semua anggota. |
+| **Subadmin** | Aplikasi (menu **Verifikasi**) | Anggota Umum/Pengusaha biasa yang diangkat Admin, dengan satu akun yang sama. Tetap bisa mencari dan memasang usaha sendiri. Di menu Verifikasi ia menyetujui/menolak **pendaftar baru**, memverifikasi usaha (setujui, minta revisi, tolak, nonaktifkan), melihat dokumen izin, menurunkan promo yang tidak pantas, dan mengubah data anggota (nama, email, peran, aktif, reset password), **hanya untuk kelompoknya**. |
+| **Admin** | Panel web | Melihat semua kelompok. Menyetujui pendaftar (terutama di kelompok yang belum punya subadmin), mereview usaha, mengawasi promo, mengangkat/mencabut subadmin, memindah anggota ke kelompok lain, menonaktifkan anggota, mengelola kategori/subkategori dan akun admin, serta membaca log perubahan. |
 
 Anggota Umum bisa beralih menjadi Pengusaha kapan saja lewat menu Akun.
+
+### Pendaftaran
+
+1. Pendaftar mengisi nama, nomor HP, password, peran, dan **memilih kelompoknya** (0–13) di aplikasi.
+2. Akunnya berstatus **menunggu verifikasi**. Ia bisa masuk, tetapi hanya melihat layar "Menunggu verifikasi" dengan tombol **Cek status lagi**.
+3. Subadmin kelompok yang dipilih melihatnya di tab **Pendaftar** menu Verifikasi (terfilter otomatis ke kelompoknya), lalu **Setujui** atau **Tolak** dengan alasan. Kelompok yang belum punya subadmin diurus Admin lewat menu **Anggota & Subadmin** (saringan "Pendaftaran: Menunggu verifikasi").
+4. Setelah disetujui, pendaftar bisa memakai aplikasi sepenuhnya. Bila ditolak, alasannya tampil di layarnya.
+5. Keputusan ini tercatat di log. Salah pilih kelompok: subadmin menolak dengan catatan, lalu Admin memindah kelompok dan menyetujuinya.
+
+Beranda panel menampilkan jumlah pendaftar yang menunggu, total dan per kelompok. Anggota yang diangkat menjadi subadmin otomatis berstatus disetujui.
+
+### Kategori & subkategori
+
+Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan & Minuman** dengan subkategori Makanan Berat, Snack & Camilan, Kue & Roti, Minuman, Frozen Food, Bumbu/Sambal/Rempah, serta Katering & Nasi Kotak.
+- Kolom **Muncul untuk** (dulu "Untuk") menentukan di jenis usaha mana kategori itu bisa dipilih dan disaring: usaha produk, usaha jasa, atau keduanya. Subkategori selalu ikut jenis induknya.
+- Admin menambah subkategori di menu **Kategori** dengan memilih **Induk**.
+- Di formulir usaha, pengusaha memilih kategori lalu subkategori (opsional, "Lainnya / campuran" = kategori utama saja).
+- Di pencarian, memilih kategori utama ikut menampilkan semua usaha di subkategorinya. Nama kategori tampil sebagai "Makanan & Minuman › Snack & Camilan".
+
+### Promo
+
+- Pengusaha membuat promo dari **Usaha Saya → Promo**: pilih usaha, judul, keterangan, periode (**maks. 30 hari**), dan gambar opsional. Satu usaha paling banyak **3 promo** yang berjalan/terjadwal.
+- Promo **langsung tampil** di bagian atas beranda (tab Cari) semua anggota selama periodenya, asalkan usahanya sudah disetujui. Urutannya acak supaya adil. Pita promo disembunyikan saat anggota sedang mengetik kata kunci atau memakai saringan.
+- Subadmin bisa **menurunkan** promo di kelompoknya (tab **Promo** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukan hal yang sama di menu **Promo** panel.
+- Promo milik subadmin sendiri diurus subadmin lain atau Admin.
 
 ### Kelompok & subadmin
 
@@ -25,6 +50,7 @@ Ada 14 kelompok, bernomor 0 sampai 13.
 - Anggota memilih kelompoknya saat daftar di aplikasi. Setelah itu hanya Admin yang bisa memindahkannya (menu **Anggota & Subadmin**).
 - Usaha ikut kelompok pemiliknya.
 - Admin mengangkat subadmin dengan tombol **Angkat** di menu Anggota & Subadmin. Subadmin mengurus kelompok tempat ia terdaftar, dan satu kelompok boleh punya lebih dari satu subadmin. Menu Verifikasi muncul setelah ia membuka ulang aplikasi.
+- Subadmin menyetujui pendaftar baru di kelompoknya (lihat **Pendaftaran** di atas).
 - Subadmin tidak bisa memverifikasi usahanya sendiri. Usaha itu diverifikasi subadmin lain di kelompoknya atau Admin.
 - Subadmin tidak bisa mengubah datanya sendiri (lewat menu Akun), data sesama subadmin, kelompok, atau status subadmin. Semua itu urusan Admin.
 - **Setiap perubahan data anggota tercatat di log**: siapa, kapan, dan nilai lama → baru. Password hanya ditulis "direset". Subadmin melihat log kelompoknya di tab Log, sedangkan Admin melihat semua log di menu **Log** panel.
@@ -59,7 +85,12 @@ Servernya memakai CodeIgniter 4. Seperti Pengawalan, file `.htaccess` di folder 
 6. Buka `https://gembalausaha.online/pasardigital05/login`, masuk dengan **admin / admin123**, lalu **langsung ganti password**.
 7. Minta calon subadmin mendaftar di aplikasi dengan kelompoknya. Setelah itu tekan **Angkat** pada namanya di menu **Anggota & Subadmin**.
 
-Kalau database sudah terlanjur diimpor dari `install.sql` versi sebelum ada kelompok, jalankan sekali `patch/001-kelompok.sql` di phpMyAdmin. File ini tidak perlu untuk database baru.
+Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan patch yang belum pernah dijalankan, **berurutan**, masing-masing sekali di phpMyAdmin. Database baru dari `install.sql` terbaru tidak perlu patch.
+
+| Patch | Isi |
+|---|---|
+| `patch/001-kelompok.sql` | Kelompok 0–13, subadmin lewat aplikasi, log anggota. |
+| `patch/002-pendaftaran-subkategori-promo.sql` | Verifikasi pendaftaran (anggota lama otomatis disetujui), subkategori Makanan & Minuman, tabel promo. **Wajib** untuk gembalausaha.online yang dipasang 27 Nov 2026. |
 
 ## Build APK (GitHub Actions)
 
@@ -75,10 +106,16 @@ Alamat API diatur di `lib/api.dart` (`alamatApi`).
 | Endpoint | Fungsi |
 |---|---|
 | `POST api/auth/daftar` (wajib `kelompok` 0–13) · `masuk` · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
-| `GET api/kategori` | Daftar kategori, kota, jenis izin |
+| `GET api/kategori` | Daftar kategori (dengan `induk_id` untuk subkategori), kota, jenis izin |
 | `GET api/usaha?q=&jenis=&kategori_id=&kota=&lat=&lng=&urut=terdekat&hal=` | Pencarian usaha yang sudah disetujui |
 | `GET api/usaha/{id}` | Detail usaha |
+| `GET api/promo` | Promo yang sedang berjalan (beranda) |
+| `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
 | `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |
 | `GET api/verifikasi/ringkasan`, `GET api/verifikasi/usaha?status=&q=&hal=`, `GET api/verifikasi/usaha/{id}`, `POST api/verifikasi/usaha/{id}/review` | Khusus subadmin: verifikasi usaha kelompoknya |
 | `GET api/verifikasi/anggota?q=&peran=&hal=`, `POST api/verifikasi/anggota/{id}`, `GET api/verifikasi/log?hal=` | Khusus subadmin: ubah anggota kelompoknya (tercatat di log) |
 | `GET api/verifikasi/izin/{id}?exp=&sig=` | Dokumen izin lewat tautan bertanda tangan (30 menit) |
+| `GET api/verifikasi/pendaftar?status=menunggu\|ditolak`, `POST api/verifikasi/pendaftar/{id}` | Khusus subadmin: setujui/tolak pendaftar kelompoknya (tercatat di log) |
+| `GET api/verifikasi/promo`, `POST api/verifikasi/promo/{id}` | Khusus subadmin: turunkan / tayangkan lagi promo kelompoknya |
+
+Endpoint selain `api/auth/*`, `api/kategori`, `api/usaha`, dan `api/promo` menolak anggota yang pendaftarannya belum disetujui.

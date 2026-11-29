@@ -321,6 +321,116 @@ class Izin {
       );
 }
 
+// ---------------------------------------------------------------- katalog produk/jasa
+
+const Map<String, String> labelJenisHarga = {'tetap': 'Harga tetap', 'mulai': 'Mulai dari', 'nego': 'Harga nego'};
+const Map<String, String> labelStok = {'tersedia': 'Tersedia', 'habis': 'Habis', 'preorder': 'Pre-order'};
+
+/// Rp 15.000
+String formatRupiah(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+    b.write(s[i]);
+  }
+  return 'Rp $b';
+}
+
+class FotoKatalog {
+  final String file;
+  final String url;
+  const FotoKatalog(this.file, this.url);
+}
+
+/// Satu item katalog: menu kuliner, barang, atau layanan jasa beserta harganya.
+class ItemKatalog {
+  final int id;
+  final int usahaId;
+  final String nama;
+  final String jenisHarga; // tetap | mulai | nego
+  final int? harga;
+  final String satuan;
+  final String keterangan;
+  final List<FotoKatalog> foto;
+  final String stok; // tersedia | habis | preorder
+  final String status; // tayang | diturunkan
+  final String? catatan;
+  // Menu Verifikasi
+  final String namaBrand;
+  final String pemilik;
+  final bool milikSendiri;
+
+  ItemKatalog({
+    required this.id,
+    required this.usahaId,
+    required this.nama,
+    this.jenisHarga = 'tetap',
+    this.harga,
+    this.satuan = '',
+    this.keterangan = '',
+    this.foto = const [],
+    this.stok = 'tersedia',
+    this.status = 'tayang',
+    this.catatan,
+    this.namaBrand = '',
+    this.pemilik = '',
+    this.milikSendiri = false,
+  });
+
+  /// "Rp 15.000 / porsi", "Mulai Rp 50.000", "Harga nego".
+  String get teksHarga {
+    final rp = harga != null ? formatRupiah(harga!) : '';
+    final dasar = switch (jenisHarga) {
+      'nego' => rp.isNotEmpty ? 'Nego, kisaran $rp' : 'Harga nego',
+      'mulai' => 'Mulai $rp',
+      _ => rp,
+    };
+    return satuan.isNotEmpty && jenisHarga != 'nego' ? '$dasar / $satuan' : dasar;
+  }
+
+  factory ItemKatalog.dariJson(Map<String, dynamic> j) => ItemKatalog(
+        id: j['id'] as int,
+        usahaId: j['usaha_id'] as int,
+        nama: j['nama'] as String,
+        jenisHarga: (j['jenis_harga'] as String?) ?? 'tetap',
+        harga: j['harga'] as int?,
+        satuan: (j['satuan'] as String?) ?? '',
+        keterangan: (j['keterangan'] as String?) ?? '',
+        foto: ((j['foto'] as List?) ?? [])
+            .map((f) => FotoKatalog((f as Map)['file'] as String, f['url'] as String))
+            .toList(),
+        stok: (j['stok'] as String?) ?? 'tersedia',
+        status: (j['status'] as String?) ?? 'tayang',
+        catatan: j['catatan'] as String?,
+        namaBrand: (j['nama_brand'] as String?) ?? '',
+        pemilik: (j['pemilik'] as String?) ?? '',
+        milikSendiri: j['milik_sendiri'] == true,
+      );
+}
+
+class FormKatalogData {
+  int? id;
+  int usahaId = 0;
+  String nama = '';
+  String jenisHarga = 'tetap';
+  String harga = '';
+  String satuan = '';
+  String keterangan = '';
+  String stok = 'tersedia';
+  List<File> fotoBaru = [];
+  List<String> hapusFoto = [];
+}
+
+/// Isi layar kelola katalog satu usaha.
+class KatalogSaya {
+  final List<ItemKatalog> item;
+  final String statusUsaha;
+  final int maksItem;
+  final int maksFoto;
+  const KatalogSaya(this.item, this.statusUsaha, this.maksItem, this.maksFoto);
+}
+
 class FotoUsaha {
   final int id;
   final String url;
@@ -357,6 +467,7 @@ class Usaha {
   final String? updatedAt;
   final List<FotoUsaha> foto;
   final List<Izin> izin;
+  final List<ItemKatalog> katalog; // hanya di detail: item yang tayang
 
   Usaha({
     required this.id,
@@ -386,6 +497,7 @@ class Usaha {
     this.updatedAt,
     this.foto = const [],
     this.izin = const [],
+    this.katalog = const [],
   });
 
   String? get gambar => fotoUtama ?? logo;
@@ -420,6 +532,9 @@ class Usaha {
             .map((f) => FotoUsaha((f as Map)['id'] as int, f['url'] as String, (f['jenis'] as String?) ?? 'produk'))
             .toList(),
         izin: ((j['izin'] as List?) ?? []).map((i) => Izin.dariJson(Map<String, dynamic>.from(i as Map))).toList(),
+        katalog: ((j['katalog'] as List?) ?? [])
+            .map((k) => ItemKatalog.dariJson(Map<String, dynamic>.from(k as Map)))
+            .toList(),
       );
 }
 
@@ -1006,6 +1121,65 @@ class Api {
     });
     if (d.gambar != null) req.files.add(await http.MultipartFile.fromPath('gambar', d.gambar!.path));
     final j = await _kirimMultipart(req);
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  // ---- katalog produk/jasa
+
+  Future<KatalogSaya> katalogSaya(int usahaId) async {
+    final j = await _get('katalog-saya?usaha_id=$usahaId');
+    return KatalogSaya(
+      (j['katalog'] as List).map((k) => ItemKatalog.dariJson(Map<String, dynamic>.from(k as Map))).toList(),
+      (j['status_usaha'] as String?) ?? '',
+      (j['maks_item'] as int?) ?? 30,
+      (j['maks_foto'] as int?) ?? 3,
+    );
+  }
+
+  Future<String> simpanKatalog(FormKatalogData d) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$alamatApi/katalog-saya/simpan'));
+    req.headers.addAll(_header);
+    req.fields.addAll({
+      'id': d.id?.toString() ?? '',
+      'usaha_id': d.usahaId.toString(),
+      'nama': d.nama,
+      'jenis_harga': d.jenisHarga,
+      'harga': d.harga,
+      'satuan': d.satuan,
+      'keterangan': d.keterangan,
+      'stok': d.stok,
+      'hapus_foto': jsonEncode(d.hapusFoto),
+    });
+    for (final f in d.fotoBaru) {
+      req.files.add(await http.MultipartFile.fromPath('foto[]', f.path));
+    }
+    final j = await _kirimMultipart(req);
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<void> ubahStokKatalog(int id, String stok) async {
+    await _post('katalog-saya/stok', {'id': id, 'stok': stok});
+  }
+
+  Future<void> urutkanKatalog(int usahaId, List<int> ids) async {
+    await _post('katalog-saya/urutan', {'usaha_id': usahaId, 'ids': ids.join(',')});
+  }
+
+  Future<void> hapusKatalog(int id) async {
+    await _post('katalog-saya/hapus', {'id': id});
+  }
+
+  Future<(List<ItemKatalog>, bool)> katalogKelompok({int hal = 1}) async {
+    final j = await _get('verifikasi/katalog?hal=$hal');
+    return (
+      (j['katalog'] as List).map((k) => ItemKatalog.dariJson(Map<String, dynamic>.from(k as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  /// aksi: turunkan | tayangkan.
+  Future<String> aturKatalog(int id, String aksi, String catatan) async {
+    final j = await _post('verifikasi/katalog/$id', {'aksi': aksi, 'catatan': catatan});
     return (j['pesan'] ?? 'Tersimpan.').toString();
   }
 

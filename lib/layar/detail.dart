@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../lokasi.dart';
 import '../widget.dart';
+import 'katalog.dart';
 
 class LayarDetail extends StatefulWidget {
   final int id;
@@ -134,6 +135,10 @@ class _LayarDetailState extends State<LayarDetail> {
               Text('Tentang usaha', style: teks.titleMedium),
               const SizedBox(height: 4),
               Text(u.deskripsi, style: teks.bodyMedium),
+            ],
+            if (u.katalog.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              BagianKatalog(item: u.katalog, namaBrand: u.namaBrand, jenisUsaha: u.jenis, noWa: u.noWa),
             ],
             const SizedBox(height: 16),
             Text('Informasi', style: teks.titleMedium),

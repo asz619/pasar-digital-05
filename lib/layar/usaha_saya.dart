@@ -4,6 +4,7 @@ import '../api.dart';
 import '../widget.dart';
 import 'detail.dart';
 import 'form_usaha.dart';
+import 'katalog.dart';
 import 'lowongan_saya.dart';
 import 'promo.dart';
 
@@ -31,6 +32,9 @@ class _LayarUsahaSayaState extends State<LayarUsahaSaya> {
     final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => FormUsaha(usahaId: u?.id)));
     if (ok == true) _segarkan();
   }
+
+  void _bukaKatalog(Usaha u) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => LayarKatalogSaya(usaha: u)));
 
   Future<void> _jadiPengusaha() async {
     setState(() => _proses = true);
@@ -128,11 +132,31 @@ class _LayarUsahaSayaState extends State<LayarUsahaSaya> {
                           tampilStatus: true,
                           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LayarDetail(id: u.id))),
                           ekor: PopupMenuButton<String>(
-                            onSelected: (v) => v == 'ubah' ? _bukaForm(u) : _hapus(u),
+                            onSelected: (v) {
+                              if (v == 'ubah') {
+                                _bukaForm(u);
+                              } else if (v == 'katalog') {
+                                _bukaKatalog(u);
+                              } else {
+                                _hapus(u);
+                              }
+                            },
                             itemBuilder: (_) => const [
                               PopupMenuItem(value: 'ubah', child: Text('Ubah')),
+                              PopupMenuItem(value: 'katalog', child: Text('Katalog produk/jasa')),
                               PopupMenuItem(value: 'hapus', child: Text('Hapus')),
                             ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _bukaKatalog(u),
+                              icon: const Icon(Icons.restaurant_menu, size: 18),
+                              label: const Text('Katalog produk/jasa & harga'),
+                            ),
                           ),
                         ),
                         if ((u.status == 'revisi' || u.status == 'ditolak') && (u.catatanReview ?? '').isNotEmpty)

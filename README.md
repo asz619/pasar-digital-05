@@ -46,6 +46,16 @@ Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan 
 - Subadmin bisa **menurunkan** promo di kelompoknya (tab **Promo** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukan hal yang sama di menu **Promo** panel.
 - Promo milik subadmin sendiri diurus subadmin lain atau Admin.
 
+### Katalog produk/jasa
+
+Setiap usaha bisa punya katalog: menu kuliner, barang, atau layanan jasa beserta harganya.
+- Pengusaha membuka **Usaha Saya → Katalog produk/jasa & harga** (tombol di bawah tiap usaha). Satu usaha paling banyak **30 item**.
+- Isi satu item: nama, harga (**harga tetap**, **mulai dari**, atau **harga nego**), satuan (porsi, pcs, per jam, dll.), keterangan maks. 300 huruf, foto maks. 3 (≤3 MB, dikecilkan aplikasi), dan ketersediaan **Tersedia / Habis / Pre-order**. Stok bisa diganti cepat dari menu titik tiga tanpa membuka formulir. Urutan diatur dengan tekan lama lalu geser.
+- Item **langsung tampil** di detail usaha (bagian "Produk & harga" / "Layanan & harga") bila usahanya sudah disetujui, tanpa review. Pembeli bisa menekan ikon WhatsApp di tiap item untuk mengirim pesan siap kirim berisi nama item dan harganya. Item yang habis tidak bisa dipesan.
+- Nama item ikut **pencarian kata kunci**: mencari "rendang" juga menemukan warung yang punya menu rendang.
+- Subadmin bisa **menurunkan** item di kelompoknya (tab **Katalog** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukannya di menu **Usaha → Katalog produk/jasa** panel, atau di halaman detail usaha. Item milik subadmin sendiri diurus subadmin lain atau Admin. Item yang diturunkan tetap diturunkan walau diubah pemiliknya.
+- Foto katalog disimpan di `public/uploads/katalog` (ikut ZIP cadangan berkas) dan ikut terhapus saat item atau usahanya dihapus.
+
 ### Keluar otomatis (2 menit tidak aktif)
 
 Data anggota bersifat pribadi, jadi aplikasi dan panel admin **keluar otomatis setelah 2 menit tanpa aktivitas**.
@@ -74,8 +84,8 @@ Karena sering keluar otomatis, layar masuk punya centang **Ingat password di HP 
 ### Quotes beranda
 
 - Admin mengelola **bank quotes** di menu **Konten → Quotes beranda** panel. Isi awalnya **300 quotes** bertema usaha, pelanggan, jualan, keuangan, kebiasaan, ketekunan, kejujuran, kerja sama, belajar, dan usaha digital (30 di antaranya dari bank quotes web manajemen harian).
-- **Setiap hari 2 quotes berganti otomatis** secara bergiliran (zona WIB); 300 quotes habis dalam 150 hari tanpa berulang. Panel memperlihatkan quotes hari ini dan besok.
-- Quote bisa **disematkan** (maks. 2) agar selalu tampil, disembunyikan, diubah, atau dihapus.
+- Beranda menampilkan **2 baris**: kalimat **tetap** "Gunakanlah Produk dan Jasa Kemah Abraham; dari kita, oleh kita dan untuk kita bersama" (diatur di `Api\Kutipan::TETAP`), lalu **1 quote harian** yang berganti otomatis secara bergiliran (zona WIB); 300 quotes habis dalam 300 hari tanpa berulang. Panel memperlihatkan quotes hari ini dan besok.
+- Quote bisa **disematkan** (maks. 1) agar selalu tampil menggantikan giliran harian, disembunyikan, diubah, atau dihapus.
 - **Unggah banyak quotes** dari file `.csv` (kolom 1 teks, kolom 2 oleh/sumber) atau `.txt`, atau tempel langsung (satu quote per baris; nomor/poin dibuang, sumber dipisah ` — `, ` | `, atau tab). Cocok untuk menyalin quotes dari chat atau catatan buku yang dijadikan konten. Quote yang sudah ada dilewati. Seluruh bank bisa diunduh sebagai CSV.
 - Quotes tampil di bagian paling atas beranda (tab Cari), di atas pita promo, dan disembunyikan saat anggota sedang mencari atau memakai saringan.
 
@@ -83,7 +93,7 @@ Karena sering keluar otomatis, layar masuk punya centang **Ingat password di HP 
 
 - Khusus Admin utama: menu nama admin → **Cadangan database**.
 - Unduh `.sql.gz` atau `.sql` berisi struktur dan isi semua tabel (sesi login `token_login` hanya strukturnya). Pulihkan lewat phpMyAdmin → Impor.
-- Unduh ZIP folder `writable/uploads` (logo, foto, gambar promo/informasi, dokumen izin).
+- Unduh ZIP foto & dokumen: berisi `public/uploads` (logo, foto usaha, gambar promo/informasi, foto katalog) dan `writable/uploads` (dokumen izin). Pulihkan dengan mengekstrak ZIP di folder aplikasi (yang berisi `app/`, `public/`, `writable/`).
 - File cadangan memuat data pribadi anggota dan hash password: simpan di tempat aman.
 
 ### Lowongan pekerjaan
@@ -152,6 +162,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/005-kategori-informasi-quotes.sql` | Kategori informasi (Pengumuman/Vokasi/Umum) dan tabel quotes beranda. Jalankan setelah 004. |
 | `patch/006-bank-quotes-300.sql` | Bank quotes (giliran harian, sematkan) + isi awal 300 quotes. Jalankan setelah 005. |
 | `patch/007-usulan-kategori.sql` | Kolom usulan kategori di usaha. Jalankan setelah 006. |
+| `patch/008-katalog.sql` | Tabel katalog produk/jasa per usaha. Jalankan setelah 007. |
 
 ## Build APK (GitHub Actions)
 
@@ -178,6 +189,8 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/usaha/{id}` | Detail usaha |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
+| `GET api/katalog-saya?usaha_id=`, `POST api/katalog-saya/simpan`, `.../stok`, `.../urutan`, `.../hapus` | Katalog produk/jasa milik pengusaha (detail usaha `GET api/usaha/{id}` sudah memuat item yang tayang) |
+| `GET api/verifikasi/katalog`, `POST api/verifikasi/katalog/{id}` | Subadmin: item katalog kelompoknya, turunkan/tayangkan |
 | `GET api/informasi?kategori=pengumuman\|vokasi\|umum&hal=` | Informasi untuk semua anggota + kelompok anggota yang login |
 | `GET api/kutipan` | 2 quotes beranda hari ini (bergiliran dari bank quotes) |
 | `GET api/lowongan?q=&tipe=&provinsi=&kota=&hal=`, `GET api/lowongan/{id}` | Lowongan yang masih dibuka |

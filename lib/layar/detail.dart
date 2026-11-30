@@ -4,6 +4,7 @@ import '../api.dart';
 import '../lokasi.dart';
 import '../widget.dart';
 import 'katalog.dart';
+import 'ulasan.dart';
 
 class LayarDetail extends StatefulWidget {
   final int id;
@@ -107,6 +108,11 @@ class _LayarDetailState extends State<LayarDetail> {
                     '${(u.usulanKategori ?? '').isNotEmpty ? ' (${u.usulanKategori})' : ''}',
                     style: teks.bodyMedium,
                   ),
+                  if (u.ulasan != null && u.ulasan!.jumlah > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: LabelRating(rating: u.ulasan!.rata, jumlah: u.ulasan!.jumlah),
+                    ),
                 ]),
               ),
             ]),
@@ -139,6 +145,10 @@ class _LayarDetailState extends State<LayarDetail> {
             if (u.katalog.isNotEmpty) ...[
               const SizedBox(height: 16),
               BagianKatalog(item: u.katalog, namaBrand: u.namaBrand, jenisUsaha: u.jenis, noWa: u.noWa),
+            ],
+            if (u.ulasan != null && u.status == 'disetujui') ...[
+              const SizedBox(height: 16),
+              BagianUlasan(usahaId: u.id, namaBrand: u.namaBrand, ringkasan: u.ulasan!, bolehMenilai: u.bolehMenilai),
             ],
             const SizedBox(height: 16),
             Text('Informasi', style: teks.titleMedium),

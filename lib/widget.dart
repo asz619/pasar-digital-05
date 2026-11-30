@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'layar/ulasan.dart' show LabelRating;
 
 /// Wilayah terpilih di pencarian: provinsi saja (kota kosong), kabupaten/kota, atau semua (keduanya kosong).
 typedef Wilayah = ({String provinsi, String kota});
@@ -193,6 +194,10 @@ class KartuUsaha extends StatelessWidget {
                         ),
                       ),
                     ]),
+                    if (u.jmlUlasan > 0) ...[
+                      const SizedBox(height: 4),
+                      LabelRating(rating: u.rating, jumlah: u.jmlUlasan),
+                    ],
                     if (tampilStatus) ...[
                       const SizedBox(height: 6),
                       LencanaStatus(u.status),

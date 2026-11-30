@@ -468,6 +468,10 @@ class Usaha {
   final List<FotoUsaha> foto;
   final List<Izin> izin;
   final List<ItemKatalog> katalog; // hanya di detail: item yang tayang
+  final double? rating; // rata-rata bintang dari anggota lain, null bila belum ada ulasan
+  final int jmlUlasan;
+  final RingkasanUlasan? ulasan; // hanya di detail
+  final bool bolehMenilai; // hanya di detail: bukan usaha sendiri
 
   Usaha({
     required this.id,
@@ -498,6 +502,10 @@ class Usaha {
     this.foto = const [],
     this.izin = const [],
     this.katalog = const [],
+    this.rating,
+    this.jmlUlasan = 0,
+    this.ulasan,
+    this.bolehMenilai = false,
   });
 
   String? get gambar => fotoUtama ?? logo;
@@ -535,7 +543,170 @@ class Usaha {
         katalog: ((j['katalog'] as List?) ?? [])
             .map((k) => ItemKatalog.dariJson(Map<String, dynamic>.from(k as Map)))
             .toList(),
+        rating: (j['rating'] as num?)?.toDouble(),
+        jmlUlasan: (j['jml_ulasan'] as int?) ?? 0,
+        ulasan: j['ulasan'] is Map ? RingkasanUlasan.dariJson(Map<String, dynamic>.from(j['ulasan'] as Map)) : null,
+        bolehMenilai: j['boleh_menilai'] == true,
       );
+}
+
+// ---- rating & ulasan usaha
+
+class UlasanItem {
+  final int id;
+  final int bintang;
+  final String komentar;
+  final String nama;
+  final String status; // tayang | diturunkan
+  final String? catatan;
+  final String waktu;
+  const UlasanItem(this.id, this.bintang, this.komentar, this.nama, this.status, this.catatan, this.waktu);
+
+  factory UlasanItem.dariJson(Map<String, dynamic> j) => UlasanItem(
+        j['id'] as int,
+        j['bintang'] as int,
+        (j['komentar'] as String?) ?? '',
+        (j['nama'] as String?) ?? '',
+        (j['status'] as String?) ?? 'tayang',
+        j['catatan'] as String?,
+        (j['waktu'] as String?) ?? '',
+      );
+}
+
+class RingkasanUlasan {
+  final double? rata;
+  final int jumlah;
+  final Map<int, int> sebaran; // bintang -> jumlah
+  final List<UlasanItem> terbaru;
+  final UlasanItem? saya;
+  const RingkasanUlasan({this.rata, this.jumlah = 0, this.sebaran = const {}, this.terbaru = const [], this.saya});
+
+  factory RingkasanUlasan.dariJson(Map<String, dynamic> j) => RingkasanUlasan(
+        rata: (j['rata'] as num?)?.toDouble(),
+        jumlah: (j['jumlah'] as int?) ?? 0,
+        sebaran: ((j['sebaran'] as Map?) ?? {}).map((k, v) => MapEntry(int.parse('$k'), (v as num).toInt())),
+        terbaru: ((j['terbaru'] as List?) ?? []).map((r) => UlasanItem.dariJson(Map<String, dynamic>.from(r as Map))).toList(),
+        saya: j['saya'] is Map ? UlasanItem.dariJson(Map<String, dynamic>.from(j['saya'] as Map)) : null,
+      );
+}
+
+// ---- barang bekas
+
+const Map<String, String> labelKategoriBarang = {
+  'elektronik': 'Elektronik & gadget',
+  'rumah_tangga': 'Perabot & rumah tangga',
+  'pakaian': 'Pakaian & aksesoris',
+  'kendaraan': 'Kendaraan & onderdil',
+  'bayi_anak': 'Bayi & anak',
+  'hobi': 'Buku, hobi & olahraga',
+  'alat_usaha': 'Peralatan usaha',
+  'lainnya': 'Lainnya',
+};
+
+const Map<String, String> labelKondisi = {
+  'seperti_baru': 'Seperti baru',
+  'baik': 'Baik',
+  'layak': 'Layak pakai',
+  'perlu_perbaikan': 'Perlu perbaikan',
+};
+
+const Map<String, String> labelKeadaanBarang = {
+  'tersedia': 'Tersedia',
+  'dipesan': 'Sudah dipesan',
+  'terjual': 'Terjual',
+};
+
+class BarangBekas {
+  final int id;
+  final String judul;
+  final String kategori;
+  final String kondisi;
+  final int? harga;
+  final bool nego;
+  final String keterangan;
+  final List<FotoKatalog> foto;
+  final String provinsi;
+  final String kota;
+  final String kecamatan;
+  final String wa;
+  final String penjual;
+  final String keadaan; // tersedia | dipesan | terjual
+  final String status; // tayang | diturunkan
+  final String? catatan;
+  final String waktu;
+  final String noWa; // hanya untuk pemilik (kosong = nomor HP akun)
+  final bool milikSendiri;
+
+  BarangBekas({
+    required this.id,
+    required this.judul,
+    this.kategori = 'lainnya',
+    this.kondisi = 'baik',
+    this.harga,
+    this.nego = false,
+    this.keterangan = '',
+    this.foto = const [],
+    this.provinsi = '',
+    this.kota = '',
+    this.kecamatan = '',
+    this.wa = '',
+    this.penjual = '',
+    this.keadaan = 'tersedia',
+    this.status = 'tayang',
+    this.catatan,
+    this.waktu = '',
+    this.noWa = '',
+    this.milikSendiri = false,
+  });
+
+  /// "Rp 150.000 (nego)" atau "Harga nego".
+  String get teksHarga => harga == null ? 'Harga nego' : '${formatRupiah(harga!)}${nego ? ' (nego)' : ''}';
+  String? get gambar => foto.isEmpty ? null : foto.first.url;
+
+  factory BarangBekas.dariJson(Map<String, dynamic> j) => BarangBekas(
+        id: j['id'] as int,
+        judul: j['judul'] as String,
+        kategori: (j['kategori'] as String?) ?? 'lainnya',
+        kondisi: (j['kondisi'] as String?) ?? 'baik',
+        harga: j['harga'] as int?,
+        nego: j['nego'] == true,
+        keterangan: (j['keterangan'] as String?) ?? '',
+        foto: ((j['foto'] as List?) ?? []).map((f) => FotoKatalog((f as Map)['file'] as String, f['url'] as String)).toList(),
+        provinsi: (j['provinsi'] as String?) ?? '',
+        kota: (j['kota'] as String?) ?? '',
+        kecamatan: (j['kecamatan'] as String?) ?? '',
+        wa: (j['wa'] as String?) ?? '',
+        penjual: (j['penjual'] as String?) ?? '',
+        keadaan: (j['keadaan'] as String?) ?? 'tersedia',
+        status: (j['status'] as String?) ?? 'tayang',
+        catatan: j['catatan'] as String?,
+        waktu: (j['waktu'] as String?) ?? '',
+        noWa: (j['no_wa'] as String?) ?? '',
+        milikSendiri: j['milik_sendiri'] == true,
+      );
+}
+
+class FormBarangData {
+  int? id;
+  String judul = '';
+  String kategori = 'lainnya';
+  String kondisi = 'baik';
+  String harga = '';
+  bool nego = false;
+  String keterangan = '';
+  String provinsi = '';
+  String kota = '';
+  String kecamatan = '';
+  String noWa = '';
+  List<File> fotoBaru = [];
+  List<String> hapusFoto = [];
+}
+
+class BarangSaya {
+  final List<BarangBekas> barang;
+  final int maksAktif;
+  final int maksFoto;
+  const BarangSaya(this.barang, this.maksAktif, this.maksFoto);
 }
 
 const Map<String, String> labelJenis = {
@@ -886,7 +1057,7 @@ class Api {
   }
 
   Future<HasilCari> cari(
-      {String q = '', String jenis = '', int? kategoriId, String provinsi = '', String kota = '', double? lat, double? lng, bool terdekat = false, int hal = 1}) async {
+      {String q = '', String jenis = '', int? kategoriId, String provinsi = '', String kota = '', double? lat, double? lng, bool terdekat = false, bool ratingTertinggi = false, int hal = 1}) async {
     final p = <String, String>{
       if (q.isNotEmpty) 'q': q,
       if (jenis.isNotEmpty) 'jenis': jenis,
@@ -895,7 +1066,7 @@ class Api {
       if (kota.isNotEmpty) 'kota': kota,
       if (lat != null) 'lat': '$lat',
       if (lng != null) 'lng': '$lng',
-      if (terdekat) 'urut': 'terdekat',
+      if (terdekat) 'urut': 'terdekat' else if (ratingTertinggi) 'urut': 'rating',
       'hal': '$hal',
     };
     final j = await _get('usaha?${Uri(queryParameters: p).query}');
@@ -1180,6 +1351,100 @@ class Api {
   /// aksi: turunkan | tayangkan.
   Future<String> aturKatalog(int id, String aksi, String catatan) async {
     final j = await _post('verifikasi/katalog/$id', {'aksi': aksi, 'catatan': catatan});
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  // ---- rating & ulasan
+
+  Future<(List<UlasanItem>, bool, RingkasanUlasan?)> daftarUlasan(int usahaId, {int hal = 1}) async {
+    final j = await _get('usaha/$usahaId/ulasan?hal=$hal');
+    return (
+      (j['ulasan'] as List).map((r) => UlasanItem.dariJson(Map<String, dynamic>.from(r as Map))).toList(),
+      j['ada_lagi'] == true,
+      j['ringkasan'] is Map ? RingkasanUlasan.dariJson(Map<String, dynamic>.from(j['ringkasan'] as Map)) : null,
+    );
+  }
+
+  Future<(String, RingkasanUlasan)> simpanUlasan(int usahaId, int bintang, String komentar) async {
+    final j = await _post('ulasan/simpan', {'usaha_id': usahaId, 'bintang': bintang, 'komentar': komentar});
+    return ((j['pesan'] ?? 'Tersimpan.').toString(), RingkasanUlasan.dariJson(Map<String, dynamic>.from(j['ringkasan'] as Map)));
+  }
+
+  Future<RingkasanUlasan> hapusUlasan(int usahaId) async {
+    final j = await _post('ulasan/hapus', {'usaha_id': usahaId});
+    return RingkasanUlasan.dariJson(Map<String, dynamic>.from(j['ringkasan'] as Map));
+  }
+
+  // ---- barang bekas
+
+  Future<(List<BarangBekas>, bool)> barang({String q = '', String kategori = '', String provinsi = '', String kota = '', int hal = 1}) async {
+    final p = <String, String>{
+      if (q.isNotEmpty) 'q': q,
+      if (kategori.isNotEmpty) 'kategori': kategori,
+      if (provinsi.isNotEmpty) 'provinsi': provinsi,
+      if (kota.isNotEmpty) 'kota': kota,
+      'hal': '$hal',
+    };
+    final j = await _get('barang?${Uri(queryParameters: p).query}');
+    return (
+      (j['barang'] as List).map((b) => BarangBekas.dariJson(Map<String, dynamic>.from(b as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  Future<BarangSaya> barangSaya() async {
+    final j = await _get('barang-saya');
+    return BarangSaya(
+      (j['barang'] as List).map((b) => BarangBekas.dariJson(Map<String, dynamic>.from(b as Map))).toList(),
+      (j['maks_aktif'] as int?) ?? 10,
+      (j['maks_foto'] as int?) ?? 4,
+    );
+  }
+
+  Future<String> simpanBarang(FormBarangData d) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$alamatApi/barang-saya/simpan'));
+    req.headers.addAll(_header);
+    req.fields.addAll({
+      'id': d.id?.toString() ?? '',
+      'judul': d.judul,
+      'kategori': d.kategori,
+      'kondisi': d.kondisi,
+      'harga': d.harga,
+      'nego': d.nego ? '1' : '0',
+      'keterangan': d.keterangan,
+      'provinsi': d.provinsi,
+      'kota': d.kota,
+      'kecamatan': d.kecamatan,
+      'no_wa': d.noWa,
+      'hapus_foto': jsonEncode(d.hapusFoto),
+    });
+    for (final f in d.fotoBaru) {
+      req.files.add(await http.MultipartFile.fromPath('foto[]', f.path));
+    }
+    final j = await _kirimMultipart(req);
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<String> ubahKeadaanBarang(int id, String keadaan) async {
+    final j = await _post('barang-saya/keadaan', {'id': id, 'keadaan': keadaan});
+    return (j['pesan'] ?? 'Tersimpan.').toString();
+  }
+
+  Future<void> hapusBarang(int id) async {
+    await _post('barang-saya/hapus', {'id': id});
+  }
+
+  Future<(List<BarangBekas>, bool)> barangKelompok({int hal = 1}) async {
+    final j = await _get('verifikasi/barang?hal=$hal');
+    return (
+      (j['barang'] as List).map((b) => BarangBekas.dariJson(Map<String, dynamic>.from(b as Map))).toList(),
+      j['ada_lagi'] == true,
+    );
+  }
+
+  /// aksi: turunkan | tayangkan.
+  Future<String> aturBarang(int id, String aksi, String catatan) async {
+    final j = await _post('verifikasi/barang/$id', {'aksi': aksi, 'catatan': catatan});
     return (j['pesan'] ?? 'Tersimpan.').toString();
   }
 

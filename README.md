@@ -56,12 +56,29 @@ Setiap usaha bisa punya katalog: menu kuliner, barang, atau layanan jasa beserta
 - Subadmin bisa **menurunkan** item di kelompoknya (tab **Katalog** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukannya di menu **Usaha → Katalog produk/jasa** panel, atau di halaman detail usaha. Item milik subadmin sendiri diurus subadmin lain atau Admin. Item yang diturunkan tetap diturunkan walau diubah pemiliknya.
 - Foto katalog disimpan di `public/uploads/katalog` (ikut ZIP cadangan berkas) dan ikut terhapus saat item atau usahanya dihapus.
 
+### Rating & ulasan usaha
+
+Anggota bisa menilai usaha milik anggota lain dengan **1–5 bintang** dan ulasan singkat (opsional, maks. 500 huruf).
+- Di detail usaha ada bagian **Rating & ulasan anggota**: rata-rata, jumlah ulasan, sebaran bintang, 3 ulasan terbaru, dan **Lihat semua ulasan**. Tombol **Beri penilaian** / **Ubah penilaian saya** ada di bagian ini.
+- Satu anggota **satu ulasan per usaha**. Ulasan bisa diubah atau dihapus kapan saja. Pemilik **tidak bisa** menilai usahanya sendiri. Hanya usaha yang sudah disetujui yang bisa dinilai.
+- Rating tampil di kartu hasil pencarian (★ 4,5 (12)). Pencarian punya pilihan **Rating tertinggi**.
+- Ulasan langsung tayang tanpa review. Admin bisa **menurunkan** ulasan yang tidak pantas di menu **Usaha → Rating & ulasan** panel (wajib alasan). Ulasan yang diturunkan tidak tampil dan tidak dihitung di rata-rata. Daftar Data Usaha di panel juga menampilkan rating tiap usaha.
+
+### Barang bekas
+
+Semua anggota yang sudah disetujui (tidak harus Pengusaha) bisa menjual barang bekas ke sesama anggota.
+- Tempatnya di tab **Info → Barang Bekas**: cari, saring kategori dan wilayah, ketuk barang untuk melihat foto dan keterangannya, lalu **Tanya penjual lewat WhatsApp**.
+- Tombol **Jual** (atau **Akun → Barang bekas saya**) membuka daftar barang sendiri. Isi satu barang: nama, kategori, kondisi (**Seperti baru / Baik / Layak pakai / Perlu perbaikan**), harga dan/atau **bisa nego**, keterangan maks. 1000 huruf, lokasi (provinsi, kab/kota, kecamatan), nomor WA (kosong = nomor HP akun), dan **1–4 foto** (≤5 MB).
+- Paling banyak **10 barang yang belum terjual** per anggota. Tandai barang lewat menu titik tiga: **Tersedia**, **Sudah dipesan** (tetap tampil di bawah daftar), atau **Terjual** (hilang dari daftar, tetap ada di Barang bekas saya).
+- Barang **langsung tampil**. Subadmin bisa menurunkan barang anggota kelompoknya (tab **Barang** menu Verifikasi, wajib alasan). Admin melakukannya di menu **Usaha → Barang bekas** panel. Barang yang diturunkan tetap diturunkan walau diubah penjualnya.
+- Foto disimpan di `public/uploads/barang` (ikut ZIP cadangan berkas) dan ikut terhapus saat barang dihapus.
+
 ### Keluar otomatis (2 menit tidak aktif)
 
 Data anggota bersifat pribadi, jadi aplikasi dan panel admin **keluar otomatis setelah 2 menit tanpa aktivitas**.
 - **Aplikasi:** setiap sentuhan layar dihitung sebagai aktivitas. Mengetik di kolom isian juga dihitung, selama aplikasi tampil di layar. Aplikasi yang ditinggal ke latar belakang atau layar mati lebih dari 2 menit langsung kembali ke layar masuk dengan pesan alasannya. Begitu juga aplikasi yang ditutup lalu dibuka lagi setelah 2 menit.
-- **Panel admin:** gerakan mouse, ketikan, gulir, atau sentuhan dihitung sebagai aktivitas. Peringatan hitung mundur muncul di 20 detik terakhir.
-- **Server ikut menjaga:** token aplikasi dan sesi panel yang diam lebih dari 2 menit + 30 detik kelonggaran ditolak dan dihapus. Jadi aturan ini tetap berlaku walau aplikasi atau browser diakali. Selama anggota masih aktif, aplikasi dan panel memberi tanda ke server paling sering tiap 45 detik.
+- **Panel admin: tidak ada batas.** Admin tetap masuk sampai menekan **Keluar** (sesi berlaku paling lama 30 hari, diatur di `Config\Session::$expiration`). Karena itu, selalu tekan Keluar bila memakai komputer bersama.
+- **Server ikut menjaga:** token aplikasi yang diam lebih dari 2 menit + 30 detik kelonggaran ditolak dan dihapus. Jadi aturan ini tetap berlaku walau aplikasi diakali. Selama anggota masih aktif, aplikasi memberi tanda ke server paling sering tiap 45 detik.
 - Batasnya diatur di `Pasar::BATAS_DIAM` (server) dan `Api.batasDiam` (aplikasi). Keduanya harus sama.
 
 ### Ingat password (10 kali masuk)
@@ -163,6 +180,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/006-bank-quotes-300.sql` | Bank quotes (giliran harian, sematkan) + isi awal 300 quotes. Jalankan setelah 005. |
 | `patch/007-usulan-kategori.sql` | Kolom usulan kategori di usaha. Jalankan setelah 006. |
 | `patch/008-katalog.sql` | Tabel katalog produk/jasa per usaha. Jalankan setelah 007. |
+| `patch/009-ulasan-barang-bekas.sql` | Tabel rating & ulasan usaha dan tabel barang bekas. Jalankan setelah 008. |
 
 ## Build APK (GitHub Actions)
 
@@ -185,8 +203,12 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 |---|---|
 | `POST api/auth/daftar` (wajib `kelompok` 0–13, `username`) · `masuk` (`login` = username atau nomor HP) · `keluar` · `profil`, `GET api/auth/saya` | Akun anggota (token Bearer) |
 | `GET api/kategori` | Daftar kategori (dengan `induk_id` untuk subkategori), kota, jenis izin |
-| `GET api/usaha?q=&jenis=&kategori_id=&provinsi=&kota=&hal=` | Pencarian usaha yang sudah disetujui |
-| `GET api/usaha/{id}` | Detail usaha |
+| `GET api/usaha?q=&jenis=&kategori_id=&provinsi=&kota=&urut=rating\|terdekat&hal=` | Pencarian usaha yang sudah disetujui (memuat `rating` & `jml_ulasan`) |
+| `GET api/usaha/{id}` | Detail usaha (memuat ringkasan `ulasan` dan `boleh_menilai`) |
+| `GET api/usaha/{id}/ulasan?hal=`, `POST api/ulasan/simpan` (`usaha_id`, `bintang`, `komentar`), `POST api/ulasan/hapus` | Rating & ulasan usaha |
+| `GET api/barang?q=&kategori=&provinsi=&kota=&hal=` | Barang bekas yang masih dijual (perlu login) |
+| `GET api/barang-saya`, `POST api/barang-saya/simpan`, `.../keadaan`, `.../hapus` | Barang bekas milik anggota yang login |
+| `GET api/verifikasi/barang`, `POST api/verifikasi/barang/{id}` | Subadmin: barang bekas kelompoknya, turunkan/tayangkan |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
 | `GET api/katalog-saya?usaha_id=`, `POST api/katalog-saya/simpan`, `.../stok`, `.../urutan`, `.../hapus` | Katalog produk/jasa milik pengusaha (detail usaha `GET api/usaha/{id}` sudah memuat item yang tayang) |

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widget.dart';
+import 'barang.dart' show LayarBarangSaya;
 import 'masuk.dart';
 
 class LayarAkun extends StatefulWidget {
@@ -147,6 +148,12 @@ class _LayarAkunState extends State<LayarAkun> {
             subtitle: const Text('Ubah akun menjadi Pengusaha'),
             onTap: _jadiPengusaha,
           ),
+        ListTile(
+          leading: const Icon(Icons.sell_outlined),
+          title: const Text('Barang bekas saya'),
+          subtitle: const Text('Jual barang layak pakai ke sesama anggota'),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LayarBarangSaya())),
+        ),
         ListTile(
           leading: const Icon(Icons.edit_outlined),
           title: const Text('Ubah profil'),

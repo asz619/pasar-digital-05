@@ -26,6 +26,7 @@ class _LayarCariState extends State<LayarCari> {
   String _provinsi = '';
   String _kota = '';
   bool _terdekat = false;
+  bool _ratingTertinggi = false;
   double? _lat;
   double? _lng;
 
@@ -93,6 +94,7 @@ class _LayarCariState extends State<LayarCari> {
         lat: _lat,
         lng: _lng,
         terdekat: _terdekat,
+        ratingTertinggi: _ratingTertinggi,
         hal: lanjut ? _hal + 1 : 1,
       );
       if (!mounted || nomor != _nomorPermintaan) return;
@@ -220,6 +222,16 @@ class _LayarCariState extends State<LayarCari> {
                   label: Text(labelWilayah((provinsi: _provinsi, kota: _kota))),
                   onPressed: _pilihWilayah,
                 ),
+                const SizedBox(width: 6),
+                FilterChip(
+                  avatar: const Icon(Icons.star_outline, size: 18),
+                  label: const Text('Rating tertinggi'),
+                  selected: _ratingTertinggi,
+                  onSelected: (v) {
+                    setState(() => _ratingTertinggi = v);
+                    _muat();
+                  },
+                ),
 
               ],
             ),
@@ -238,7 +250,8 @@ class _LayarCariState extends State<LayarCari> {
       _kategori == null &&
       _provinsi.isEmpty &&
       _kota.isEmpty &&
-      !_terdekat;
+      !_terdekat &&
+      !_ratingTertinggi;
 
   Widget _kepala() => Column(children: [PitaKutipan(kutipan: _kutipan), PitaPromo(promo: _promo)]);
 

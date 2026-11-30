@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../lokasi.dart';
 import '../widget.dart';
+import 'barang.dart' show TabBarangKelompok;
 import 'katalog.dart';
 import 'verifikasi_tambahan.dart';
 
@@ -15,7 +16,7 @@ class LayarVerifikasi extends StatelessWidget {
   Widget build(BuildContext context) {
     final kelompok = Api.i.saya?.kelompok ?? 0;
     return DefaultTabController(
-      length: 7,
+      length: 8,
       child: Scaffold(
         appBar: AppBar(
           title: Text('Verifikasi · Kelompok $kelompok'),
@@ -25,11 +26,12 @@ class LayarVerifikasi extends StatelessWidget {
             Tab(text: 'Promo'),
             Tab(text: 'Katalog'),
             Tab(text: 'Loker'),
+            Tab(text: 'Barang'),
             Tab(text: 'Anggota'),
             Tab(text: 'Log'),
           ]),
         ),
-        body: const TabBarView(children: [TabPendaftar(), _TabUsaha(), TabPromoKelompok(), TabKatalogKelompok(), TabLowonganKelompok(), _TabAnggota(), _TabLog()]),
+        body: const TabBarView(children: [TabPendaftar(), _TabUsaha(), TabPromoKelompok(), TabKatalogKelompok(), TabLowonganKelompok(), TabBarangKelompok(), _TabAnggota(), _TabLog()]),
       ),
     );
   }

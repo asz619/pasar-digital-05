@@ -5,24 +5,27 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../widget.dart';
+import 'barang.dart' show TabBarang;
 import 'detail.dart';
 
-/// Tab Info: informasi dari Admin (Pengumuman, Vokasi, Umum) dan lowongan pekerjaan dari pengusaha.
+/// Tab Info: informasi dari Admin (Pengumuman, Vokasi, Umum), lowongan pekerjaan dari pengusaha,
+/// dan barang bekas yang dijual sesama anggota.
 class LayarInfo extends StatelessWidget {
   const LayarInfo({super.key});
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Info & Lowongan'),
+          title: const Text('Info, Loker & Barang Bekas'),
           bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
             Tab(icon: Icon(Icons.campaign_outlined), text: 'Pengumuman'),
             Tab(icon: Icon(Icons.school_outlined), text: 'Vokasi'),
             Tab(icon: Icon(Icons.storefront_outlined), text: 'Umum'),
             Tab(icon: Icon(Icons.work_outline), text: 'Lowongan'),
+            Tab(icon: Icon(Icons.sell_outlined), text: 'Barang Bekas'),
           ]),
         ),
         body: const TabBarView(children: [
@@ -30,6 +33,7 @@ class LayarInfo extends StatelessWidget {
           _TabInformasi('vokasi'),
           _TabInformasi('umum'),
           _TabLowongan(),
+          TabBarang(),
         ]),
       ),
     );

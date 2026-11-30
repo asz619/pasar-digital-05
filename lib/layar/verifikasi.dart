@@ -257,6 +257,76 @@ class _LayarReviewState extends State<LayarReview> {
     }
   }
 
+  /// Pilih kategori baru dari daftar (kategori utama diikuti subkategorinya), lalu simpan.
+  Future<void> _gantiKategori(Usaha u) async {
+    DataAwal awal;
+    try {
+      awal = await Api.i.dataAwal();
+    } catch (e) {
+      if (mounted) tampilPesan(context, e.toString());
+      return;
+    }
+    if (!mounted) return;
+    final pilih = await showModalBottomSheet<Kategori>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        builder: (_, gulir) => ListView(controller: gulir, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Pilih kategori yang sesuai', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ),
+          for (final k in awal.utama(u.jenis)) ...[
+            ListTile(
+              title: Text(k.nama, style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: u.kategoriId == k.id ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(c, k),
+            ),
+            for (final s in awal.subDari(k.id))
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 40, right: 16),
+                dense: true,
+                title: Text(s.nama),
+                trailing: u.kategoriId == s.id ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(c, s),
+              ),
+          ],
+        ]),
+      ),
+    );
+    if (pilih == null || !mounted) return;
+    final induk = pilih.indukId == null ? null : awal.cari(pilih.indukId);
+    final nama = induk == null ? pilih.nama : '${induk.nama} › ${pilih.nama}';
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Ganti kategori?'),
+        content: Text('Kategori "${u.namaBrand}" diubah menjadi $nama. Perubahan tercatat di riwayat usaha.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ganti')),
+        ],
+      ),
+    );
+    if (yakin != true) return;
+    setState(() => _proses = true);
+    try {
+      final pesan = await Api.i.ubahKategoriUsaha(widget.id, pilih.id);
+      if (!mounted) return;
+      tampilPesan(context, pesan);
+      _berubah = true;
+      setState(() => _data = Api.i.detailVerifikasi(widget.id));
+    } catch (e) {
+      if (mounted) tampilPesan(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _proses = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -300,7 +370,18 @@ class _LayarReviewState extends State<LayarReview> {
         Expanded(child: Text(u.namaBrand, style: teks.headlineSmall?.copyWith(fontWeight: FontWeight.bold))),
         LencanaStatus(u.status),
       ]),
-      Text('${labelJenis[u.jenis] ?? u.jenis}${u.kategori != null ? ' · ${u.kategori}' : ''}', style: teks.bodyMedium),
+      Row(children: [
+        Expanded(
+          child: Text('${labelJenis[u.jenis] ?? u.jenis} · ${u.kategori ?? 'Lainnya'}'
+              '${(u.usulanKategori ?? '').isNotEmpty ? ' (usulan: ${u.usulanKategori})' : ''}', style: teks.bodyMedium),
+        ),
+        if (!d.milikSendiri)
+          TextButton.icon(
+            onPressed: _proses ? null : () => _gantiKategori(u),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Ganti kategori'),
+          ),
+      ]),
       if (gambar.isNotEmpty) ...[
         const SizedBox(height: 12),
         SizedBox(

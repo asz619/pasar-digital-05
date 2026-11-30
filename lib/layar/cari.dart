@@ -6,6 +6,7 @@ import '../api.dart';
 
 import '../widget.dart';
 import 'detail.dart';
+import 'produk.dart';
 import 'promo.dart';
 
 class LayarCari extends StatefulWidget {
@@ -33,6 +34,7 @@ class _LayarCariState extends State<LayarCari> {
   final List<Usaha> _hasil = [];
   List<Promo> _promo = [];
   List<Kutipan> _kutipan = [];
+  IsiBeranda _beranda = IsiBeranda.kosong;
   int _hal = 1;
   bool _adaLagi = false;
   bool _memuat = false;
@@ -62,6 +64,9 @@ class _LayarCariState extends State<LayarCari> {
       }).catchError((Object _) {}),
       Api.i.kutipan().then((k) {
         if (mounted) setState(() => _kutipan = k);
+      }).catchError((Object _) {}),
+      Api.i.beranda().then((b) {
+        if (mounted) setState(() => _beranda = b);
       }).catchError((Object _) {}),
     ]);
   }
@@ -242,9 +247,10 @@ class _LayarCariState extends State<LayarCari> {
     );
   }
 
-  /// Quotes & promo tampil di atas hasil hanya saat belum ada kata kunci/saringan (tampilan beranda).
+  /// Quotes, promo, deret produk & barang bekas tampil di atas hasil hanya saat belum ada kata kunci/saringan
+  /// (tampilan beranda).
   bool get _tampilPromo =>
-      (_promo.isNotEmpty || _kutipan.isNotEmpty) &&
+      (_promo.isNotEmpty || _kutipan.isNotEmpty || _beranda.kuliner.isNotEmpty || _beranda.nonKuliner.isNotEmpty || _beranda.barang.isNotEmpty) &&
       _q.text.trim().isEmpty &&
       _jenis.isEmpty &&
       _kategori == null &&
@@ -253,7 +259,17 @@ class _LayarCariState extends State<LayarCari> {
       !_terdekat &&
       !_ratingTertinggi;
 
-  Widget _kepala() => Column(children: [PitaKutipan(kutipan: _kutipan), PitaPromo(promo: _promo)]);
+  Widget _kepala() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PitaKutipan(kutipan: _kutipan),
+        PitaPromo(promo: _promo),
+        DeretProduk(kelompok: 'kuliner', item: _beranda.kuliner),
+        DeretProduk(kelompok: 'non_kuliner', item: _beranda.nonKuliner),
+        DeretBarang(barang: _beranda.barang),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Text('Usaha anggota', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+      ]);
 
   Future<void> _segarkanSemua() async {
     await Future.wait([_muatPromo(), _muat()]);

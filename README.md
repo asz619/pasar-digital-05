@@ -38,6 +38,7 @@ Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan 
 - Di pencarian, memilih kategori utama ikut menampilkan semua usaha di subkategorinya. Nama kategori tampil sebagai "Makanan & Minuman › Snack & Camilan".
 - **Usaha yang tidak ada di daftar:** pengusaha memilih kategori **Lainnya** lalu wajib menulis **usulan kategori** (mis. "Jasa pijat refleksi"). Usulan ikut dicari lewat kata kunci dan tampil di detail usaha.
 - Admin melihat usulan di bagian atas menu **Kategori** (angka di menu Konten), dikelompokkan per nama beserta jumlah usahanya. Satu klik **Terapkan** membuat kategori utama/subkategori baru dari usulan, atau mengarahkannya ke kategori yang sudah ada, lalu memindah semua usaha dengan usulan itu ke sana (status review tidak berubah). **Abaikan** menghapus usulan dan membiarkan usaha tetap di Lainnya.
+- **Admin & subadmin bisa mengganti kategori usaha anggota** bila pemilik salah pilih (mis. warung makan tercatat non-kuliner). Admin: tombol **Simpan kategori** di halaman detail usaha panel (semua kelompok). Subadmin: tombol **Ganti kategori** di layar Verifikasi usaha (hanya kelompoknya, bukan usaha milik sendiri). Status review tidak berubah, usulan kategori dihapus, perubahan tercatat di riwayat usaha ("Kategori diubah oleh …: lama → baru"), dan item yang sedang antre/tampil di beranda ikut pindah deret Kuliner/Non-kuliner.
 
 ### Promo
 
@@ -55,6 +56,17 @@ Setiap usaha bisa punya katalog: menu kuliner, barang, atau layanan jasa beserta
 - Nama item ikut **pencarian kata kunci**: mencari "rendang" juga menemukan warung yang punya menu rendang.
 - Subadmin bisa **menurunkan** item di kelompoknya (tab **Katalog** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukannya di menu **Usaha → Katalog produk/jasa** panel, atau di halaman detail usaha. Item milik subadmin sendiri diurus subadmin lain atau Admin. Item yang diturunkan tetap diturunkan walau diubah pemiliknya.
 - Foto katalog disimpan di `public/uploads/katalog` (ikut ZIP cadangan berkas) dan ikut terhapus saat item atau usahanya dihapus.
+
+### Beranda: produk bergilir & barang bekas terbaru
+
+Saat belum ada kata kunci/saringan, tab **Cari** (beranda) berisi: quotes, promo, deret **Kuliner anggota**, deret **Produk & jasa non-kuliner**, deret **Barang bekas terbaru**, lalu daftar usaha.
+- **Kuliner** = usaha berkategori *Makanan & Minuman* (atau subkategorinya). Selain itu masuk **non-kuliner**.
+- Deret produk diisi lewat **antrian**: pemilik membuka katalog usahanya, ketuk titik tiga pada satu item → **Tampilkan di beranda**. Tiap deret menampilkan **5 item sekaligus**; tiap item tampil **2 jam**, lalu tempatnya diisi item berikutnya di antrian. Siapa pun dapat giliran, tinggal menunggu antrian.
+- Satu usaha hanya boleh punya **1 item** yang antre atau sedang tampil. Setelah gilirannya selesai, pemilik bisa mengantrekan lagi (kembali di belakang). Layar katalog menampilkan urutan antrian dan perkiraan jam tampil; pemilik bisa membatalkan antrian atau menghentikan tampil lebih awal.
+- Hanya item yang tayang, tidak habis, dari usaha yang disetujui yang bisa diantrekan. Item yang diturunkan subadmin/Admin, dihapus, atau usahanya tidak lagi disetujui otomatis keluar dari antrian dan beranda.
+- Bila antrian kosong, deret tetap menampilkan item yang terakhir tampil agar beranda tidak kosong.
+- **Lihat semua** di deret produk membuka daftar seluruh item katalog (pilihan Kuliner / Non-kuliner / Semua, dengan pencarian). Ketuk item untuk membuka detail usahanya.
+- Deret **Barang bekas terbaru** berisi 10 barang tersedia yang paling baru dipasang (tanpa antrian). **Lihat semua** membuka daftar Barang Bekas.
 
 ### Rating & ulasan usaha
 
@@ -181,6 +193,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/007-usulan-kategori.sql` | Kolom usulan kategori di usaha. Jalankan setelah 006. |
 | `patch/008-katalog.sql` | Tabel katalog produk/jasa per usaha. Jalankan setelah 007. |
 | `patch/009-ulasan-barang-bekas.sql` | Tabel rating & ulasan usaha dan tabel barang bekas. Jalankan setelah 008. |
+| `patch/010-antrian-beranda.sql` | Tabel antrian produk tampil di beranda. Jalankan setelah 009. |
 
 ## Build APK (GitHub Actions)
 
@@ -210,6 +223,9 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/barang-saya`, `POST api/barang-saya/simpan`, `.../keadaan`, `.../hapus` | Barang bekas milik anggota yang login |
 | `GET api/verifikasi/barang`, `POST api/verifikasi/barang/{id}` | Subadmin: barang bekas kelompoknya, turunkan/tayangkan |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
+| `GET api/beranda` | Deret beranda: `kuliner` & `non_kuliner` (5 item dari antrian) dan `barang` (10 barang bekas terbaru, perlu login) |
+| `GET api/produk?kelompok=kuliner\|non_kuliner&q=&kota=&hal=` | Semua item katalog yang tayang |
+| `POST api/katalog-saya/beranda` (`id`), `POST api/katalog-saya/beranda-batal` (`usaha_id`) | Antrekan item ke beranda / batalkan; status antrian ada di `beranda` pada `GET api/katalog-saya` |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |
 | `GET api/katalog-saya?usaha_id=`, `POST api/katalog-saya/simpan`, `.../stok`, `.../urutan`, `.../hapus` | Katalog produk/jasa milik pengusaha (detail usaha `GET api/usaha/{id}` sudah memuat item yang tayang) |
 | `GET api/verifikasi/katalog`, `POST api/verifikasi/katalog/{id}` | Subadmin: item katalog kelompoknya, turunkan/tayangkan |
@@ -218,7 +234,7 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/lowongan?q=&tipe=&provinsi=&kota=&hal=`, `GET api/lowongan/{id}` | Lowongan yang masih dibuka |
 | `GET api/lowongan-saya`, `POST api/lowongan-saya/simpan`, `POST api/lowongan-saya/hapus` | Lowongan milik pengusaha yang login |
 | `GET api/usaha-saya`, `POST api/usaha-saya/simpan`, `POST api/usaha-saya/hapus` | Usaha milik anggota yang login |
-| `GET api/verifikasi/ringkasan`, `GET api/verifikasi/usaha?status=&q=&hal=`, `GET api/verifikasi/usaha/{id}`, `POST api/verifikasi/usaha/{id}/review` | Khusus subadmin: verifikasi usaha kelompoknya |
+| `GET api/verifikasi/ringkasan`, `GET api/verifikasi/usaha?status=&q=&hal=`, `GET api/verifikasi/usaha/{id}`, `POST api/verifikasi/usaha/{id}/review`, `POST api/verifikasi/usaha/{id}/kategori` (`kategori_id`) | Khusus subadmin: verifikasi usaha kelompoknya, ganti kategorinya |
 | `GET api/verifikasi/anggota?q=&peran=&hal=`, `POST api/verifikasi/anggota/{id}`, `GET api/verifikasi/log?hal=` | Khusus subadmin: ubah anggota kelompoknya (tercatat di log) |
 | `GET api/verifikasi/izin/{id}?exp=&sig=` | Dokumen izin lewat tautan bertanda tangan (30 menit) |
 | `GET api/verifikasi/pendaftar?status=menunggu\|ditolak`, `POST api/verifikasi/pendaftar/{id}` | Khusus subadmin: setujui/tolak pendaftar kelompoknya (tercatat di log) |

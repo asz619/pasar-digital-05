@@ -191,9 +191,61 @@ class _LayarKatalogSayaState extends State<LayarKatalogSaya> {
     if (ok == true) _muat();
   }
 
+  Future<void> _keBeranda(ItemKatalog k) async {
+    final d = _data!;
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Tampilkan di beranda?'),
+        content: Text('"${k.nama}" masuk antrian beranda. Saat gilirannya tiba, item ini tampil di beranda semua anggota '
+            'selama ${d.lamaBerandaJam} jam, bergantian dengan usaha lain.\n\nSatu usaha hanya bisa mengantrekan 1 item. '
+            'Setelah gilirannya selesai, Anda bisa mengantrekan lagi.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Antrekan')),
+        ],
+      ),
+    );
+    if (yakin != true) return;
+    try {
+      final pesan = await Api.i.tampilkanDiBeranda(k.id);
+      if (mounted) tampilPesan(context, pesan);
+      _muat();
+    } catch (e) {
+      if (mounted) tampilPesan(context, e.toString());
+    }
+  }
+
+  Future<void> _batalBeranda() async {
+    final b = _data?.beranda;
+    if (b == null) return;
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(b.tampil ? 'Hentikan tampil di beranda?' : 'Keluar dari antrian?'),
+        content: Text(b.tampil
+            ? '"${b.nama}" berhenti tampil sekarang dan tempatnya diberikan ke antrian berikutnya.'
+            : '"${b.nama}" dikeluarkan dari antrian. Kalau antre lagi, urutannya kembali di belakang.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Tidak')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ya')),
+        ],
+      ),
+    );
+    if (yakin != true) return;
+    try {
+      final pesan = await Api.i.batalBeranda(widget.usaha.id);
+      if (mounted) tampilPesan(context, pesan);
+      _muat();
+    } catch (e) {
+      if (mounted) tampilPesan(context, e.toString());
+    }
+  }
+
   Future<void> _aksi(ItemKatalog k, String v) async {
     try {
       if (v == 'ubah') return _bukaForm(k);
+      if (v == 'beranda') return _keBeranda(k);
       if (v == 'hapus') {
         final yakin = await showDialog<bool>(
           context: context,
@@ -269,6 +321,7 @@ class _LayarKatalogSayaState extends State<LayarKatalogSaya> {
           '${d.item.length > 1 ? 'Tekan lama lalu geser untuk mengurutkan.' : ''}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        if (d.statusUsaha == 'disetujui' && d.item.isNotEmpty) _kartuBeranda(d),
       ]),
     );
     if (d.item.isEmpty) {
@@ -301,12 +354,17 @@ class _LayarKatalogSayaState extends State<LayarKatalogSaya> {
                 Row(children: [LencanaStok(k.stok)]),
                 if (k.status == 'diturunkan')
                   Text('Diturunkan: ${k.catatan ?? ''}', style: const TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
+                if (d.beranda?.katalogId == k.id)
+                  Text(d.beranda!.tampil ? 'Sedang tampil di beranda' : 'Dalam antrian beranda',
+                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 12, fontWeight: FontWeight.w600)),
               ]),
               isThreeLine: true,
               trailing: PopupMenuButton<String>(
                 onSelected: (v) => _aksi(k, v),
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'ubah', child: Text('Ubah')),
+                  if (d.statusUsaha == 'disetujui' && d.beranda == null && k.status == 'tayang' && k.stok != 'habis')
+                    const PopupMenuItem(value: 'beranda', child: Text('Tampilkan di beranda')),
                   for (final s in labelStok.entries)
                     if (s.key != k.stok) PopupMenuItem(value: s.key, child: Text('Tandai ${s.value.toLowerCase()}')),
                   const PopupMenuItem(value: 'hapus', child: Text('Hapus')),
@@ -314,6 +372,54 @@ class _LayarKatalogSayaState extends State<LayarKatalogSaya> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// "pukul 14.00", "besok pukul 08.00", atau "3/12 pukul 10.00".
+String _jamBeranda(String? s) {
+  final t = s == null ? null : DateTime.tryParse(s.replaceFirst(' ', 'T'));
+  if (t == null) return '';
+  final jam = 'pukul ${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
+  final kini = DateTime.now();
+  final hari = DateTime(t.year, t.month, t.day).difference(DateTime(kini.year, kini.month, kini.day)).inDays;
+  if (hari <= 0) return jam;
+  if (hari == 1) return 'besok $jam';
+  return '${t.day}/${t.month} $jam';
+}
+
+extension on _LayarKatalogSayaState {
+  /// Kartu status antrian beranda di atas daftar item.
+  Widget _kartuBeranda(KatalogSaya d) {
+    final b = d.beranda;
+    final w = Theme.of(context).colorScheme;
+    if (b == null) {
+      return Card(
+        margin: const EdgeInsets.only(top: 8),
+        color: w.surfaceContainerHighest,
+        child: ListTile(
+          dense: true,
+          leading: const Icon(Icons.home_outlined),
+          title: const Text('Ingin tampil di beranda?'),
+          subtitle: Text('Ketuk ⋮ pada satu item lalu pilih "Tampilkan di beranda". Item tampil ${d.lamaBerandaJam} jam, '
+              'bergiliran sesuai antrian.'),
+        ),
+      );
+    }
+    final teks = b.tampil
+        ? 'Sedang tampil di beranda sampai ${_jamBeranda(b.selesai)}.'
+        : 'Antrian ke-${b.urutan} di deret ${labelKelompokProduk[b.kelompok] ?? b.kelompok}. '
+            'Perkiraan tampil ${_jamBeranda(b.perkiraanMulai)}.';
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      color: w.primaryContainer,
+      child: ListTile(
+        dense: true,
+        leading: Icon(b.tampil ? Icons.home : Icons.schedule, color: w.onPrimaryContainer),
+        title: Text(b.nama, style: TextStyle(color: w.onPrimaryContainer, fontWeight: FontWeight.w600)),
+        subtitle: Text(teks, style: TextStyle(color: w.onPrimaryContainer)),
+        trailing: TextButton(onPressed: _batalBeranda, child: Text(b.tampil ? 'Hentikan' : 'Batal')),
       ),
     );
   }

@@ -360,6 +360,9 @@ class ItemKatalog {
   final String namaBrand;
   final String pemilik;
   final bool milikSendiri;
+  // Beranda & daftar semua produk
+  final String kota;
+  final String kecamatan;
 
   ItemKatalog({
     required this.id,
@@ -376,6 +379,8 @@ class ItemKatalog {
     this.namaBrand = '',
     this.pemilik = '',
     this.milikSendiri = false,
+    this.kota = '',
+    this.kecamatan = '',
   });
 
   /// "Rp 15.000 / porsi", "Mulai Rp 50.000", "Harga nego".
@@ -406,7 +411,57 @@ class ItemKatalog {
         namaBrand: (j['nama_brand'] as String?) ?? '',
         pemilik: (j['pemilik'] as String?) ?? '',
         milikSendiri: j['milik_sendiri'] == true,
+        kota: (j['kota'] as String?) ?? '',
+        kecamatan: (j['kecamatan'] as String?) ?? '',
       );
+}
+
+/// Deret beranda: kuliner | non_kuliner.
+const Map<String, String> labelKelompokProduk = {'kuliner': 'Kuliner', 'non_kuliner': 'Non-kuliner'};
+
+/// Item katalog satu usaha yang sedang antre / tampil di beranda.
+class StatusBeranda {
+  final int katalogId;
+  final String nama;
+  final String kelompok;
+  final String keadaan; // antre | tampil
+  final int urutan; // posisi di antrian (1 = terdepan); 0 bila sedang tampil
+  final String? perkiraanMulai;
+  final String? selesai;
+  const StatusBeranda({
+    required this.katalogId,
+    required this.nama,
+    required this.kelompok,
+    required this.keadaan,
+    this.urutan = 0,
+    this.perkiraanMulai,
+    this.selesai,
+  });
+
+  bool get tampil => keadaan == 'tampil';
+
+  static StatusBeranda? dariJson(Object? o) {
+    if (o is! Map) return null;
+    final j = Map<String, dynamic>.from(o);
+    return StatusBeranda(
+      katalogId: j['katalog_id'] as int,
+      nama: (j['nama'] as String?) ?? '',
+      kelompok: (j['kelompok'] as String?) ?? 'non_kuliner',
+      keadaan: (j['keadaan'] as String?) ?? 'antre',
+      urutan: (j['urutan'] as int?) ?? 0,
+      perkiraanMulai: j['perkiraan_mulai'] as String?,
+      selesai: j['selesai'] as String?,
+    );
+  }
+}
+
+/// Isi beranda: deret produk bergilir & barang bekas terbaru.
+class IsiBeranda {
+  final List<ItemKatalog> kuliner;
+  final List<ItemKatalog> nonKuliner;
+  final List<BarangBekas> barang;
+  const IsiBeranda(this.kuliner, this.nonKuliner, this.barang);
+  static const kosong = IsiBeranda([], [], []);
 }
 
 class FormKatalogData {
@@ -428,7 +483,9 @@ class KatalogSaya {
   final String statusUsaha;
   final int maksItem;
   final int maksFoto;
-  const KatalogSaya(this.item, this.statusUsaha, this.maksItem, this.maksFoto);
+  final StatusBeranda? beranda;
+  final int lamaBerandaJam;
+  const KatalogSaya(this.item, this.statusUsaha, this.maksItem, this.maksFoto, {this.beranda, this.lamaBerandaJam = 2});
 }
 
 class FotoUsaha {
@@ -1137,6 +1194,12 @@ class Api {
     );
   }
 
+  /// Subadmin mengganti kategori usaha anggota kelompoknya. Mengembalikan pesan dari server.
+  Future<String> ubahKategoriUsaha(int id, int kategoriId) async {
+    final j = await _post('verifikasi/usaha/$id/kategori', {'kategori_id': kategoriId});
+    return (j['pesan'] ?? 'Kategori diubah.').toString();
+  }
+
   /// aksi: setujui | revisi | tolak | nonaktif. Mengembalikan pesan dari server.
   Future<String> reviewUsaha(int id, String aksi, String catatan) async {
     final j = await _post('verifikasi/usaha/$id/review', {'aksi': aksi, 'catatan': catatan});
@@ -1304,6 +1367,47 @@ class Api {
       (j['status_usaha'] as String?) ?? '',
       (j['maks_item'] as int?) ?? 30,
       (j['maks_foto'] as int?) ?? 3,
+      beranda: StatusBeranda.dariJson(j['beranda']),
+      lamaBerandaJam: (j['lama_beranda_jam'] as int?) ?? 2,
+    );
+  }
+
+  /// Antrekan satu item katalog untuk tampil di beranda. Mengembalikan pesan dari server.
+  Future<String> tampilkanDiBeranda(int katalogId) async {
+    final j = await _post('katalog-saya/beranda', {'id': katalogId});
+    return (j['pesan'] ?? 'Masuk antrian beranda.').toString();
+  }
+
+  Future<String> batalBeranda(int usahaId) async {
+    final j = await _post('katalog-saya/beranda-batal', {'usaha_id': usahaId});
+    return (j['pesan'] ?? 'Dikeluarkan dari beranda.').toString();
+  }
+
+  // ---- beranda & semua produk
+
+  Future<IsiBeranda> beranda() async {
+    final j = await _get('beranda');
+    List<ItemKatalog> produk(String k) =>
+        ((j[k] as List?) ?? []).map((c) => ItemKatalog.dariJson(Map<String, dynamic>.from(c as Map))).toList();
+    return IsiBeranda(
+      produk('kuliner'),
+      produk('non_kuliner'),
+      ((j['barang'] as List?) ?? []).map((b) => BarangBekas.dariJson(Map<String, dynamic>.from(b as Map))).toList(),
+    );
+  }
+
+  /// Semua item katalog yang tayang. kelompok: '' | kuliner | non_kuliner.
+  Future<(List<ItemKatalog>, bool)> produk({String kelompok = '', String q = '', String kota = '', int hal = 1}) async {
+    final p = <String, String>{
+      if (kelompok.isNotEmpty) 'kelompok': kelompok,
+      if (q.isNotEmpty) 'q': q,
+      if (kota.isNotEmpty) 'kota': kota,
+      'hal': '$hal',
+    };
+    final j = await _get('produk?${Uri(queryParameters: p).query}');
+    return (
+      (j['produk'] as List).map((c) => ItemKatalog.dariJson(Map<String, dynamic>.from(c as Map))).toList(),
+      j['ada_lagi'] == true,
     );
   }
 

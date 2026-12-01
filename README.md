@@ -38,7 +38,7 @@ Kategori punya dua tingkat: kategori utama dan subkategori. Contohnya **Makanan 
 - Di pencarian, memilih kategori utama ikut menampilkan semua usaha di subkategorinya. Nama kategori tampil sebagai "Makanan & Minuman › Snack & Camilan".
 - **Usaha yang tidak ada di daftar:** pengusaha memilih kategori **Lainnya** lalu wajib menulis **usulan kategori** (mis. "Jasa pijat refleksi"). Usulan ikut dicari lewat kata kunci dan tampil di detail usaha.
 - Admin melihat usulan di bagian atas menu **Kategori** (angka di menu Konten), dikelompokkan per nama beserta jumlah usahanya. Satu klik **Terapkan** membuat kategori utama/subkategori baru dari usulan, atau mengarahkannya ke kategori yang sudah ada, lalu memindah semua usaha dengan usulan itu ke sana (status review tidak berubah). **Abaikan** menghapus usulan dan membiarkan usaha tetap di Lainnya.
-- **Admin & subadmin bisa mengganti kategori usaha anggota** bila pemilik salah pilih (mis. warung makan tercatat non-kuliner). Admin: tombol **Simpan kategori** di halaman detail usaha panel (semua kelompok). Subadmin: tombol **Ganti kategori** di layar Verifikasi usaha (hanya kelompoknya, bukan usaha milik sendiri). Status review tidak berubah, usulan kategori dihapus, perubahan tercatat di riwayat usaha ("Kategori diubah oleh …: lama → baru"), dan item yang sedang antre/tampil di beranda ikut pindah deret Kuliner/Non-kuliner.
+- **Admin bisa mengganti jenis dan kategori usaha anggota; subadmin hanya kategorinya** bila pemilik salah pilih (mis. tercatat "Produk & Jasa" padahal hanya jasa, atau warung makan tercatat non-kuliner). Admin: pilihan jenis + kategori dan tombol **Simpan jenis & kategori** di halaman detail usaha panel (semua kelompok). Subadmin: tombol **Ganti kategori** di layar Verifikasi usaha (hanya kelompoknya, bukan usaha milik sendiri; daftar kategorinya sesuai jenis usaha). Kategori harus cocok dengan jenisnya (kategori khusus produk tidak bisa untuk usaha jasa saja, dan sebaliknya); bila Admin mengganti jenis dan kategori lama tidak cocok, kategori harus dipilih sekaligus. Status review tidak berubah, usulan kategori dihapus bila kategori diganti, perubahan tercatat di riwayat usaha ("Diubah oleh …: jenis lama → baru; kategori lama → baru"), dan item yang sedang antre/tampil di beranda ikut pindah deret Kuliner/Non-kuliner.
 
 ### Promo
 
@@ -125,6 +125,12 @@ Karena sering keluar otomatis, layar masuk punya centang **Ingat password di HP 
 - Unduh ZIP foto & dokumen: berisi `public/uploads` (logo, foto usaha, gambar promo/informasi, foto katalog) dan `writable/uploads` (dokumen izin). Pulihkan dengan mengekstrak ZIP di folder aplikasi (yang berisi `app/`, `public/`, `writable/`).
 - File cadangan memuat data pribadi anggota dan hash password: simpan di tempat aman.
 
+### Foto: kompres, thumbnail & cache
+- **Di HP sebelum diunggah:** aplikasi memperkecil foto (logo 800 px, foto usaha 1.600 px, katalog/barang/promo 1.280 px; kualitas 80–85%).
+- **Di server saat disimpan** (`Pasar::olahGambar`, butuh ekstensi GD PHP): foto yang masih lebih besar dari batas folder (`Pasar::GAMBAR_MAKS`) diperkecil, JPG di atas 400 KB dikompres ulang, arah putar EXIF diluruskan, lalu dibuatkan **thumbnail 480 px** di `public/uploads/{folder}/thumb/` (nama file sama). Berlaku juga untuk gambar yang diunggah dari panel Admin. Thumbnail ikut terhapus bersama fotonya. Bila GD tidak aktif, foto tetap tersimpan apa adanya tanpa thumbnail.
+- **Di aplikasi:** kartu & daftar (kotak <= 200 px) memakai thumbnail (`urlThumb` di `lib/widget.dart`); bila thumbnail belum ada, otomatis jatuh ke foto asli. Semua foto tersimpan di cache HP (`cached_network_image`) sehingga tidak diunduh ulang saat aplikasi dibuka lagi. Foto ukuran asli hanya dimuat di slide detail dan penampil layar penuh.
+- **Foto lama** (diunggah sebelum fitur ini): Admin utama › menu nama admin › **Kompres foto** › **Proses foto lama**. Dikerjakan ±20 detik per klik; klik lagi sampai semua foto punya thumbnail. Halaman itu juga menampilkan jumlah & ukuran foto per folder.
+
 ### Lowongan pekerjaan
 
 - Pengusaha memasang lowongan dari **Usaha Saya → Loker**: usaha, posisi, tipe (penuh waktu, paruh waktu, harian, magang, lepas/proyek), gaji opsional, tugas & syarat, nomor WA lamaran (kosong = WA usaha / HP pemilik), dan tanggal batas (**maks. 60 hari**). Satu usaha paling banyak **5 lowongan** dibuka.
@@ -140,6 +146,7 @@ Ada 14 kelompok, bernomor 0 sampai 13.
 - Subadmin menyetujui pendaftar baru di kelompoknya (lihat **Pendaftaran** di atas).
 - Subadmin tidak bisa memverifikasi usahanya sendiri. Usaha itu diverifikasi subadmin lain di kelompoknya atau Admin.
 - Subadmin tidak bisa mengubah datanya sendiri (lewat menu Akun), data sesama subadmin, kelompok, atau status subadmin. Semua itu urusan Admin.
+- **Ganti password anggota** (mis. anggota lupa password): Admin lewat tombol **Ganti password** di menu Anggota panel (semua anggota, termasuk subadmin); subadmin lewat Verifikasi › tab Anggota › ubah anggota › kolom **Reset password** (hanya kelompoknya, bukan dirinya sendiri atau sesama subadmin). Minimal 6 karakter. Setelah diganti, anggota itu otomatis keluar dari aplikasi di semua HP dan harus masuk dengan password baru; password yang diingat di HP-nya ikut terhapus saat ditolak server. Tercatat di log sebagai "password: direset".
 - **Setiap perubahan data anggota tercatat di log**: siapa, kapan, dan nilai lama → baru. Password hanya ditulis "direset". Subadmin melihat log kelompoknya di tab Log, sedangkan Admin melihat semua log di menu **Log** panel.
 - Beranda Admin menampilkan ringkasan per kelompok, termasuk kelompok yang belum punya subadmin.
 - Pencarian di aplikasi tetap menampilkan usaha dari semua kelompok.

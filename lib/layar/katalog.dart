@@ -779,7 +779,7 @@ class _TabKatalogKelompokState extends State<TabKatalogKelompok> with AutomaticK
                         backgroundColor: Colors.black,
                         appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text(k.nama)),
                         body: PageView(children: [
-                          for (final f in k.foto) InteractiveViewer(child: Center(child: Image.network(f.url))),
+                          for (final f in k.foto) InteractiveViewer(child: Center(child: GambarPenuh(f.url))),
                         ]),
                       ),
                     ),

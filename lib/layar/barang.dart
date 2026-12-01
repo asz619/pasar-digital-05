@@ -83,7 +83,7 @@ void _lihatFoto(BuildContext context, List<String> gambar, int awal) {
         body: PageView.builder(
           controller: PageController(initialPage: awal),
           itemCount: gambar.length,
-          itemBuilder: (_, i) => InteractiveViewer(child: Center(child: Image.network(gambar[i]))),
+          itemBuilder: (_, i) => InteractiveViewer(child: Center(child: GambarPenuh(gambar[i]))),
         ),
       ),
     ),

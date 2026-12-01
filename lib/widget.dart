@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -101,12 +102,25 @@ void tampilPesan(BuildContext context, String pesan) {
     ..showSnackBar(SnackBar(content: Text(pesan)));
 }
 
+/// URL thumbnail foto unggahan: .../uploads/{folder}/thumb/{file} (dibuat server, sisi terpanjang 480 px).
+/// URL lain dikembalikan apa adanya.
+String urlThumb(String url) {
+  final i = url.lastIndexOf('/');
+  if (i < 0 || !url.contains('/uploads/') || url.contains('/thumb/')) return url;
+  return '${url.substring(0, i)}/thumb${url.substring(i)}';
+}
+
+/// Foto dari server, tersimpan di HP (cache) supaya tidak diunduh ulang setiap aplikasi dibuka.
+/// Kotak kecil (sisi terpanjang <= 200) memakai thumbnail; bila thumbnail belum ada, jatuh ke foto asli.
 class GambarJaringan extends StatelessWidget {
   final String? url;
   final double? lebar;
   final double? tinggi;
   final IconData ikon;
-  const GambarJaringan(this.url, {super.key, this.lebar, this.tinggi, this.ikon = Icons.storefront});
+
+  /// Paksa pakai / tidak pakai thumbnail. Bawaan: thumbnail bila lebar & tinggi <= 200.
+  final bool? kecil;
+  const GambarJaringan(this.url, {super.key, this.lebar, this.tinggi, this.ikon = Icons.storefront, this.kecil});
 
   @override
   Widget build(BuildContext context) {
@@ -117,15 +131,34 @@ class GambarJaringan extends StatelessWidget {
       child: Icon(ikon, color: Colors.black26, size: 36),
     );
     if (url == null) return kosong;
-    return Image.network(
-      url!,
-      width: lebar,
-      height: tinggi,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => kosong,
-      loadingBuilder: (c, w, p) => p == null ? w : kosong,
-    );
+    Widget gambar(String u, Widget Function() gagal) => CachedNetworkImage(
+          imageUrl: u,
+          width: lebar,
+          height: tinggi,
+          fit: BoxFit.cover,
+          fadeInDuration: const Duration(milliseconds: 150),
+          placeholder: (_, __) => kosong,
+          errorWidget: (_, __, ___) => gagal(),
+        );
+    final pakaiThumb = kecil ?? (lebar != null && tinggi != null && lebar! <= 200 && tinggi! <= 200);
+    final thumb = pakaiThumb ? urlThumb(url!) : url!;
+    if (thumb == url) return gambar(url!, () => kosong);
+    return gambar(thumb, () => gambar(url!, () => kosong));
   }
+}
+
+/// Foto ukuran asli untuk penampil layar penuh (bisa diperbesar), ikut tersimpan di cache HP.
+class GambarPenuh extends StatelessWidget {
+  final String url;
+  const GambarPenuh(this.url, {super.key});
+
+  @override
+  Widget build(BuildContext context) => CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.contain,
+        placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+        errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+      );
 }
 
 class LencanaStatus extends StatelessWidget {

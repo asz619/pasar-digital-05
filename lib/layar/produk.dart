@@ -8,13 +8,13 @@ import 'barang.dart' show TabBarang, tampilBarang;
 import 'detail.dart';
 import 'katalog.dart' show LencanaStok;
 
-// Beranda: deret produk Kuliner / Non-kuliner (bergilir lewat antrian 2 jam), barang bekas terbaru,
-// serta layar "Lihat semua" untuk produk katalog dan barang bekas.
+// Beranda: deret produk Kuliner / Non-kuliner & barang bekas (masing-masing 5 item, bergilir tiap 2 jam),
+// diakhiri kartu "Selengkapnya" yang membuka daftar lengkap produk katalog / barang bekas.
 
 void _bukaUsaha(BuildContext context, ItemKatalog k) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => LayarDetail(id: k.usahaId)));
 
-/// Judul deret di beranda dengan tombol "Lihat semua".
+/// Judul deret di beranda dengan tombol "Selengkapnya".
 class _JudulDeret extends StatelessWidget {
   final IconData ikon;
   final String judul;
@@ -36,7 +36,7 @@ class _JudulDeret extends StatelessWidget {
             if (keterangan != null) Text(keterangan!, style: teks.labelSmall?.copyWith(color: Colors.black54)),
           ]),
         ),
-        TextButton(onPressed: onLihatSemua, child: const Text('Lihat semua')),
+        TextButton(onPressed: onLihatSemua, child: const Text('Selengkapnya')),
       ]),
     );
   }
@@ -85,6 +85,33 @@ class _KartuKecil extends StatelessWidget {
   }
 }
 
+/// Kartu terakhir di deret: buka daftar lengkap.
+class _KartuSelengkapnya extends StatelessWidget {
+  final VoidCallback onTap;
+  const _KartuSelengkapnya({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      width: 110,
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        color: warna.withValues(alpha: 0.06),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            CircleAvatar(radius: 20, backgroundColor: warna, child: const Icon(Icons.arrow_forward, color: Colors.white)),
+            const SizedBox(height: 8),
+            Text('Selengkapnya', style: TextStyle(color: warna, fontWeight: FontWeight.bold)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 Widget _deretGeser(List<Widget> kartu) => SizedBox(
       height: 205,
       child: ListView.separated(
@@ -106,12 +133,13 @@ class DeretProduk extends StatelessWidget {
   Widget build(BuildContext context) {
     if (item.isEmpty) return const SizedBox.shrink();
     final kuliner = kelompok == 'kuliner';
+    void lengkap() => Navigator.push(context, MaterialPageRoute(builder: (_) => LayarSemuaProduk(kelompokAwal: kelompok)));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _JudulDeret(
         ikon: kuliner ? Icons.restaurant : Icons.shopping_bag_outlined,
         judul: kuliner ? 'Kuliner anggota' : 'Produk & jasa non-kuliner',
         keterangan: 'Bergantian tiap 2 jam',
-        onLihatSemua: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LayarSemuaProduk(kelompokAwal: kelompok))),
+        onLihatSemua: lengkap,
       ),
       _deretGeser([
         for (final k in item)
@@ -123,12 +151,13 @@ class DeretProduk extends StatelessWidget {
             bawah: [k.namaBrand, if (k.kota.isNotEmpty) k.kota].join(' · '),
             onTap: () => _bukaUsaha(context, k),
           ),
+        _KartuSelengkapnya(onTap: lengkap),
       ]),
     ]);
   }
 }
 
-/// Deret barang bekas terbaru di beranda.
+/// Deret barang bekas di beranda (5 barang, bergilir tiap 2 jam).
 class DeretBarang extends StatelessWidget {
   final List<BarangBekas> barang;
   const DeretBarang({super.key, required this.barang});
@@ -136,11 +165,13 @@ class DeretBarang extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (barang.isEmpty) return const SizedBox.shrink();
+    void lengkap() => Navigator.push(context, MaterialPageRoute(builder: (_) => const LayarSemuaBarang()));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _JudulDeret(
         ikon: Icons.sell_outlined,
-        judul: 'Barang bekas terbaru',
-        onLihatSemua: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LayarSemuaBarang())),
+        judul: 'Barang bekas anggota',
+        keterangan: 'Bergantian tiap 2 jam',
+        onLihatSemua: lengkap,
       ),
       _deretGeser([
         for (final b in barang)
@@ -152,12 +183,13 @@ class DeretBarang extends StatelessWidget {
             bawah: b.kota,
             onTap: () => tampilBarang(context, b),
           ),
+        _KartuSelengkapnya(onTap: lengkap),
       ]),
     ]);
   }
 }
 
-/// "Lihat semua" barang bekas: isi tab Info → Barang Bekas dalam layar sendiri.
+/// "Selengkapnya" barang bekas: isi tab Info → Barang Bekas dalam layar sendiri.
 class LayarSemuaBarang extends StatelessWidget {
   const LayarSemuaBarang({super.key});
 

@@ -57,16 +57,16 @@ Setiap usaha bisa punya katalog: menu kuliner, barang, atau layanan jasa beserta
 - Subadmin bisa **menurunkan** item di kelompoknya (tab **Katalog** menu Verifikasi, wajib alasan) atau menayangkannya lagi. Admin melakukannya di menu **Usaha → Katalog produk/jasa** panel, atau di halaman detail usaha. Item milik subadmin sendiri diurus subadmin lain atau Admin. Item yang diturunkan tetap diturunkan walau diubah pemiliknya.
 - Foto katalog disimpan di `public/uploads/katalog` (ikut ZIP cadangan berkas) dan ikut terhapus saat item atau usahanya dihapus.
 
-### Beranda: produk bergilir & barang bekas terbaru
+### Beranda: produk & barang bekas bergilir
 
-Saat belum ada kata kunci/saringan, tab **Cari** (beranda) berisi: quotes, promo, deret **Kuliner anggota**, deret **Produk & jasa non-kuliner**, deret **Barang bekas terbaru**, lalu daftar usaha.
+Saat belum ada kata kunci/saringan, tab **Cari** (beranda) berisi: quotes, promo, deret **Kuliner anggota**, deret **Produk & jasa non-kuliner**, deret **Barang bekas anggota**, lalu daftar usaha. Tiap deret berisi 5 kartu dan diakhiri kartu **Selengkapnya**.
 - **Kuliner** = usaha berkategori *Makanan & Minuman* (atau subkategorinya). Selain itu masuk **non-kuliner**.
 - Deret produk diisi lewat **antrian**: pemilik membuka katalog usahanya, ketuk titik tiga pada satu item → **Tampilkan di beranda**. Tiap deret menampilkan **5 item sekaligus**; tiap item tampil **2 jam**, lalu tempatnya diisi item berikutnya di antrian. Siapa pun dapat giliran, tinggal menunggu antrian.
 - Satu usaha hanya boleh punya **1 item** yang antre atau sedang tampil. Setelah gilirannya selesai, pemilik bisa mengantrekan lagi (kembali di belakang). Layar katalog menampilkan urutan antrian dan perkiraan jam tampil; pemilik bisa membatalkan antrian atau menghentikan tampil lebih awal.
 - Hanya item yang tayang, tidak habis, dari usaha yang disetujui yang bisa diantrekan. Item yang diturunkan subadmin/Admin, dihapus, atau usahanya tidak lagi disetujui otomatis keluar dari antrian dan beranda.
 - Bila antrian kosong, deret tetap menampilkan item yang terakhir tampil agar beranda tidak kosong.
-- **Lihat semua** di deret produk membuka daftar seluruh item katalog (pilihan Kuliner / Non-kuliner / Semua, dengan pencarian). Ketuk item untuk membuka detail usahanya.
-- Deret **Barang bekas terbaru** berisi 10 barang tersedia yang paling baru dipasang (tanpa antrian). **Lihat semua** membuka daftar Barang Bekas.
+- **Selengkapnya** (tombol di judul deret atau kartu terakhir) di deret produk membuka daftar seluruh item katalog (pilihan Kuliner / Non-kuliner / Semua, dengan pencarian). Ketuk item untuk membuka detail usahanya.
+- Deret **Barang bekas anggota** juga bergilir: **5 barang sekaligus**, masing-masing **2 jam** (kolom `barang_bekas.beranda_mulai/beranda_selesai`, patch 012). Semua barang yang tersedia antre **otomatis** (penjual tidak perlu menekan apa pun): yang belum pernah tampil didahulukan (terlama dipasang lebih dulu), sesudah itu yang paling lama tidak tampil. Barang yang dipesan, terjual, atau diturunkan langsung keluar dan tempatnya diisi barang berikutnya. **Selengkapnya** membuka daftar Barang Bekas.
 
 ### Rating & ulasan usaha
 
@@ -205,6 +205,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/009-ulasan-barang-bekas.sql` | Tabel rating & ulasan usaha dan tabel barang bekas. Jalankan setelah 008. |
 | `patch/010-antrian-beranda.sql` | Tabel antrian produk tampil di beranda. Jalankan setelah 009. |
 | `patch/011-informasi-instagram.sql` | Kolom `instagram` di tabel informasi (informasi berupa postingan Instagram). Jalankan setelah 010. |
+| `patch/012-antrian-barang-bekas.sql` | Kolom giliran beranda di tabel barang bekas (deret barang bekas bergilir). Jalankan setelah 011. |
 
 ## Build APK (GitHub Actions)
 
@@ -234,7 +235,7 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/barang-saya`, `POST api/barang-saya/simpan`, `.../keadaan`, `.../hapus` | Barang bekas milik anggota yang login |
 | `GET api/verifikasi/barang`, `POST api/verifikasi/barang/{id}` | Subadmin: barang bekas kelompoknya, turunkan/tayangkan |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
-| `GET api/beranda` | Deret beranda: `kuliner` & `non_kuliner` (5 item dari antrian) dan `barang` (10 barang bekas terbaru, perlu login) |
+| `GET api/beranda` | Deret beranda: `kuliner` & `non_kuliner` (5 item dari antrian) dan `barang` (5 barang bekas bergilir 2 jam, perlu login) |
 | `GET api/produk?kelompok=kuliner\|non_kuliner&q=&kota=&hal=` | Semua item katalog yang tayang |
 | `POST api/katalog-saya/beranda` (`id`), `POST api/katalog-saya/beranda-batal` (`usaha_id`) | Antrekan item ke beranda / batalkan; status antrian ada di `beranda` pada `GET api/katalog-saya` |
 | `GET api/promo-saya`, `POST api/promo-saya/simpan`, `POST api/promo-saya/hapus` | Promo milik pengusaha yang login |

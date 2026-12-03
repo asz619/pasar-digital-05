@@ -462,7 +462,7 @@ class StatusBeranda {
   }
 }
 
-/// Isi beranda: deret produk bergilir & barang bekas terbaru.
+/// Isi beranda: deret produk & barang bekas (masing-masing 5, bergilir tiap 2 jam).
 class IsiBeranda {
   final List<ItemKatalog> kuliner;
   final List<ItemKatalog> nonKuliner;

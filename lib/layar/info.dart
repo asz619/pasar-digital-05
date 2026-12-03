@@ -62,7 +62,7 @@ class _LayarInfoState extends State<LayarInfo> with SingleTickerProviderStateMix
         title: const Text('Info, Loker & Barang Bekas'),
         bottom: PreferredSize(
           // Tinggi TabBar ikon+teks (72) + garis penanda (2).
-          preferredSize: const Size.fromHeight(kTextAndIconTabHeight + 2),
+          preferredSize: const Size.fromHeight(74),
           child: ListenableBuilder(
             listenable: Notif.i,
             builder: (context, _) => TabBar(controller: _tab, isScrollable: true, tabAlignment: TabAlignment.start, tabs: [

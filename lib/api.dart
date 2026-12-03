@@ -179,7 +179,12 @@ class Informasi {
   final bool disematkan;
   final String waktu;
   final String kategori;
-  Informasi(this.id, this.judul, this.isi, this.gambar, this.kelompok, this.disematkan, this.waktu, [this.kategori = 'pengumuman']);
+
+  /// Terisi bila informasi ini berupa postingan Instagram: alamat postingan & halaman embed resminya.
+  final String? instagram;
+  final String? instagramEmbed;
+  Informasi(this.id, this.judul, this.isi, this.gambar, this.kelompok, this.disematkan, this.waktu,
+      [this.kategori = 'pengumuman', this.instagram, this.instagramEmbed]);
 
   factory Informasi.dariJson(Map<String, dynamic> j) => Informasi(
         j['id'] as int,
@@ -190,6 +195,8 @@ class Informasi {
         j['disematkan'] == true,
         (j['waktu'] as String?) ?? '',
         (j['kategori'] as String?) ?? 'pengumuman',
+        j['instagram'] as String?,
+        j['instagram_embed'] as String?,
       );
 }
 

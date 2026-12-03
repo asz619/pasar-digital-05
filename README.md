@@ -109,6 +109,9 @@ Karena sering keluar otomatis, layar masuk punya centang **Ingat password di HP 
   - **Vokasi**: pelatihan dan sertifikasi, misalnya dari BPVP.
   - **Umum**: misalnya sewa tempat usaha atau pameran.
 - Anggota hanya melihat informasi untuk semua anggota dan untuk kelompoknya.
+- **Postingan Instagram** (opsi kedua selain tulisan): di formulir pilih jenis **Postingan Instagram**, lalu tempel link share postingan/reels (Instagram › Bagikan › Salin link, mis. `https://www.instagram.com/p/ABC123/?igsh=...`). Server hanya menyimpan kodenya (`p/ABC123` / `reel/ABC123`, kolom `informasi.instagram`, patch 011). Aplikasi menampilkan **embed resmi Instagram** (foto/video, nama akun, caption) di halaman baca informasi lewat WebView (`lib/layar/instagram.dart`, paket `webview_flutter`), plus tombol **Buka di Instagram**. Di daftar tampil penanda "Postingan Instagram". Judul & isi opsional (catatan tambahan; judul kosong = "Postingan Instagram"). Panel menampilkan pratinjau embed saat mengubah.
+  - Data tidak di-scrape dan foto tidak disalin ke server: semuanya dimuat langsung dari Instagram. Akun harus publik; bila postingan dihapus atau akun dikunci, tampil pesan "tidak bisa dimuat".
+  - Link pendek `instagram.com/share/...` diikuti dulu ke alamat aslinya; bila gagal, buka link itu di browser lalu salin alamat lengkapnya.
 
 ### Quotes beranda
 
@@ -201,6 +204,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/008-katalog.sql` | Tabel katalog produk/jasa per usaha. Jalankan setelah 007. |
 | `patch/009-ulasan-barang-bekas.sql` | Tabel rating & ulasan usaha dan tabel barang bekas. Jalankan setelah 008. |
 | `patch/010-antrian-beranda.sql` | Tabel antrian produk tampil di beranda. Jalankan setelah 009. |
+| `patch/011-informasi-instagram.sql` | Kolom `instagram` di tabel informasi (informasi berupa postingan Instagram). Jalankan setelah 010. |
 
 ## Build APK (GitHub Actions)
 

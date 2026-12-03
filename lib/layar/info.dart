@@ -7,6 +7,7 @@ import '../api.dart';
 import '../widget.dart';
 import 'barang.dart' show TabBarang;
 import 'detail.dart';
+import 'instagram.dart';
 
 /// Tab Info: informasi dari Admin (Pengumuman, Vokasi, Umum), lowongan pekerjaan dari pengusaha,
 /// dan barang bekas yang dijual sesama anggota.
@@ -146,6 +147,16 @@ class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveCli
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _LayarBacaInfo(info))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (info.gambar != null) GambarJaringan(info.gambar, tinggi: 150, ikon: Icons.campaign_outlined),
+              if (info.instagram != null)
+                Container(
+                  color: const Color(0xFFFCE8F1),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: const Row(children: [
+                    Icon(Icons.photo_camera_outlined, color: Color(0xFFC13584)),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('Postingan Instagram · ketuk untuk melihat', style: TextStyle(color: Color(0xFF8A1F5C)))),
+                  ]),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -156,8 +167,10 @@ class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveCli
                     ],
                     Expanded(child: Text(info.judul, style: teks.titleMedium)),
                   ]),
-                  const SizedBox(height: 4),
-                  Text(info.isi, maxLines: 3, overflow: TextOverflow.ellipsis, style: teks.bodyMedium),
+                  if (info.isi.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(info.isi, maxLines: 3, overflow: TextOverflow.ellipsis, style: teks.bodyMedium),
+                  ],
                   const SizedBox(height: 6),
                   Text(
                     '${tglInfo(info.waktu)}${info.kelompok != null ? ' · Kelompok ${info.kelompok}' : ''}',
@@ -189,8 +202,14 @@ class _LayarBacaInfo extends StatelessWidget {
         Text(info.judul, style: teks.headlineSmall),
         const SizedBox(height: 4),
         Text('${tglInfo(info.waktu)}${info.kelompok != null ? ' · Khusus Kelompok ${info.kelompok}' : ''}', style: teks.bodySmall),
-        const SizedBox(height: 16),
-        SelectableText(info.isi, style: teks.bodyLarge),
+        if (info.instagram != null && info.instagramEmbed != null) ...[
+          const SizedBox(height: 16),
+          EmbedInstagram(embed: info.instagramEmbed!, tautan: info.instagram!),
+        ],
+        if (info.isi.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          SelectableText(info.isi, style: teks.bodyLarge),
+        ],
       ]),
     );
   }

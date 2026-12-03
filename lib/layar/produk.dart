@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../notif.dart';
 import '../widget.dart';
 import 'barang.dart' show TabBarang, tampilBarang;
 import 'detail.dart';
@@ -222,6 +223,8 @@ class _LayarSemuaProdukState extends State<LayarSemuaProduk> {
   @override
   void initState() {
     super.initState();
+    // Daftar produk dibuka: angka produk baru di menu Cari hilang.
+    Notif.i.sudahLihat('produk');
     _gulir.addListener(() {
       if (_gulir.position.pixels > _gulir.position.maxScrollExtent - 300 && _adaLagi && !_memuat) _muat(lanjut: true);
     });

@@ -166,7 +166,10 @@ class _LayarDetailState extends State<LayarDetail> {
                 title: const Text('Lokasi tersedia di Google Maps'),
                 subtitle: const Text('Ketuk untuk minta lokasinya lewat WhatsApp'),
                 trailing: const Icon(Icons.chat_outlined, color: Color(0xFF25D366)),
-                onTap: () => bukaWa(u.noWa!, 'Halo ${u.namaBrand}, saya lihat usaha Anda di aplikasi Pasar Digital 05. Boleh minta lokasi Google Maps-nya?'),
+                onTap: () {
+                  Api.i.catatKlikWa('lokasi', u.id);
+                  bukaWa(u.noWa!, 'Halo ${u.namaBrand}, saya lihat usaha Anda di aplikasi Pasar Digital 05. Boleh minta lokasi Google Maps-nya?');
+                },
               ),
             if ((u.jamBuka ?? '').isNotEmpty)
               ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.schedule), title: Text(u.jamBuka!)),
@@ -213,7 +216,10 @@ class _LayarDetailState extends State<LayarDetail> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF25D366)),
-                  onPressed: () => bukaWa(u.noWa!, 'Halo ${u.namaBrand}, saya lihat usaha Anda di aplikasi Pasar Digital 05. '),
+                  onPressed: () {
+                    Api.i.catatKlikWa('usaha', u.id);
+                    bukaWa(u.noWa!, 'Halo ${u.namaBrand}, saya lihat usaha Anda di aplikasi Pasar Digital 05. ');
+                  },
                   icon: const Icon(Icons.chat),
                   label: const Text('Chat WhatsApp'),
                 ),

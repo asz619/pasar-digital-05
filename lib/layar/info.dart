@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../notif.dart';
 import '../widget.dart';
 import 'barang.dart' show TabBarang;
 import 'detail.dart';
@@ -11,32 +12,76 @@ import 'instagram.dart';
 
 /// Tab Info: informasi dari Admin (Pengumuman, Vokasi, Umum), lowongan pekerjaan dari pengusaha,
 /// dan barang bekas yang dijual sesama anggota.
-class LayarInfo extends StatelessWidget {
-  const LayarInfo({super.key});
+class LayarInfo extends StatefulWidget {
+  /// true saat menu Info sedang dibuka (dipakai untuk menghapus angka notifikasi sub-tab yang sedang dilihat).
+  final bool aktif;
+  const LayarInfo({super.key, this.aktif = false});
+
+  @override
+  State<LayarInfo> createState() => _LayarInfoState();
+}
+
+class _LayarInfoState extends State<LayarInfo> with SingleTickerProviderStateMixin {
+  late final TabController _tab = TabController(length: 5, vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    _tab.addListener(() {
+      if (!_tab.indexIsChanging) _tandai();
+    });
+    if (widget.aktif) _tandai();
+  }
+
+  @override
+  void didUpdateWidget(LayarInfo lama) {
+    super.didUpdateWidget(lama);
+    if (widget.aktif && !lama.aktif) _tandai();
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  /// Sub-tab yang sedang terlihat dianggap sudah dibaca.
+  void _tandai() {
+    if (widget.aktif) Notif.i.sudahLihat(Notif.jenisInfo[_tab.index]);
+  }
+
+  Tab _sub(IconData ikon, String teks, String jenis) {
+    final n = Notif.i.baru(jenis);
+    return Tab(icon: Badge(isLabelVisible: n > 0, label: Text(teksLencana(n)), child: Icon(ikon)), text: teks);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 5,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Info, Loker & Barang Bekas'),
-          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-            Tab(icon: Icon(Icons.campaign_outlined), text: 'Pengumuman'),
-            Tab(icon: Icon(Icons.school_outlined), text: 'Vokasi'),
-            Tab(icon: Icon(Icons.storefront_outlined), text: 'Umum'),
-            Tab(icon: Icon(Icons.work_outline), text: 'Lowongan'),
-            Tab(icon: Icon(Icons.sell_outlined), text: 'Barang Bekas'),
-          ]),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Info, Loker & Barang Bekas'),
+        bottom: PreferredSize(
+          // Tinggi TabBar ikon+teks (72) + garis penanda (2).
+          preferredSize: const Size.fromHeight(kTextAndIconTabHeight + 2),
+          child: ListenableBuilder(
+            listenable: Notif.i,
+            builder: (context, _) => TabBar(controller: _tab, isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+              _sub(Icons.campaign_outlined, 'Pengumuman', 'pengumuman'),
+              _sub(Icons.school_outlined, 'Vokasi', 'vokasi'),
+              _sub(Icons.storefront_outlined, 'Umum', 'umum'),
+              _sub(Icons.work_outline, 'Lowongan', 'lowongan'),
+              _sub(Icons.sell_outlined, 'Barang Bekas', 'barang'),
+            ]),
+          ),
         ),
-        body: const TabBarView(children: [
-          _TabInformasi('pengumuman'),
-          _TabInformasi('vokasi'),
-          _TabInformasi('umum'),
-          _TabLowongan(),
-          TabBarang(),
-        ]),
       ),
+      body: TabBarView(controller: _tab, children: const [
+        _TabInformasi('pengumuman'),
+        _TabInformasi('vokasi'),
+        _TabInformasi('umum'),
+        _TabLowongan(),
+        TabBarang(),
+      ]),
     );
   }
 }
@@ -71,6 +116,8 @@ class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveCli
   String? _galat;
   int _hal = 1;
 
+  StreamSubscription<String>? _notif;
+
   @override
   bool get wantKeepAlive => true;
 
@@ -78,6 +125,16 @@ class _TabInformasiState extends State<_TabInformasi> with AutomaticKeepAliveCli
   void initState() {
     super.initState();
     _muat();
+    // Ada informasi baru dan tab ini dibuka: muat ulang supaya yang baru langsung tampil.
+    _notif = Notif.i.muatUlang.listen((j) {
+      if (j == widget.kategori && !_memuat) _muat();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notif?.cancel();
+    super.dispose();
   }
 
   Future<void> _muat({bool lanjut = false}) async {
@@ -196,8 +253,33 @@ class _LayarBacaInfo extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Informasi')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        // Gambar utuh (tidak dipotong); ketuk untuk layar penuh yang bisa diperbesar.
         if (info.gambar != null)
-          ClipRRect(borderRadius: BorderRadius.circular(12), child: GambarJaringan(info.gambar, tinggi: 200, ikon: Icons.campaign_outlined)),
+          GestureDetector(
+            onTap: () => bukaGambarPenuh(context, info.gambar!),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Stack(children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 120, maxHeight: 520),
+                  child: Container(color: Colors.black12, width: double.infinity, child: GambarPenuh(info.gambar!)),
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.zoom_in, color: Colors.white, size: 16),
+                      SizedBox(width: 4),
+                      Text('Ketuk untuk perbesar', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+          ),
         const SizedBox(height: 12),
         Text(info.judul, style: teks.headlineSmall),
         const SizedBox(height: 4),
@@ -236,6 +318,7 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
   String? _galat;
   int _hal = 1;
   int _nomor = 0;
+  StreamSubscription<String>? _notif;
 
   @override
   bool get wantKeepAlive => true;
@@ -247,6 +330,9 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
       if (mounted) setState(() => _awal = d);
     }).catchError((Object _) {});
     _muat();
+    _notif = Notif.i.muatUlang.listen((j) {
+      if (j == 'lowongan') _muat();
+    });
   }
 
   Future<void> _pilihWilayah() async {
@@ -261,6 +347,7 @@ class _TabLowonganState extends State<_TabLowongan> with AutomaticKeepAliveClien
 
   @override
   void dispose() {
+    _notif?.cancel();
     _tunda?.cancel();
     _q.dispose();
     super.dispose();
@@ -473,6 +560,7 @@ Future<void> tampilLowongan(BuildContext context, Lowongan l, {bool tombol = tru
             if ((l.wa ?? '').isNotEmpty)
               FilledButton.icon(
                 onPressed: () {
+                  Api.i.catatKlikWa('lowongan', l.id);
                   final pesan = 'Halo ${l.namaBrand}, saya melihat lowongan "${l.posisi}" di aplikasi Pasar Digital 05 dan ingin melamar.';
                   launchUrl(Uri.parse('https://wa.me/${l.wa}?text=${Uri.encodeComponent(pesan)}'), mode: LaunchMode.externalApplication);
                 },

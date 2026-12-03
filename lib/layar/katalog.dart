@@ -94,7 +94,10 @@ class BagianKatalog extends StatelessWidget {
                   IconButton(
                     tooltip: 'Pesan lewat WhatsApp',
                     icon: const Icon(Icons.chat_outlined, color: Color(0xFF25D366)),
-                    onPressed: () => bukaWa(noWa!, _pesanWa(namaBrand, k)),
+                    onPressed: () {
+                      Api.i.catatKlikWa('katalog', k.id);
+                      bukaWa(noWa!, _pesanWa(namaBrand, k));
+                    },
                   ),
               ]),
             ),
@@ -136,7 +139,12 @@ class BagianKatalog extends StatelessWidget {
             if ((noWa ?? '').isNotEmpty)
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF25D366)),
-                onPressed: k.stok == 'habis' ? null : () => bukaWa(noWa!, _pesanWa(namaBrand, k)),
+                onPressed: k.stok == 'habis'
+                    ? null
+                    : () {
+                        Api.i.catatKlikWa('katalog', k.id);
+                        bukaWa(noWa!, _pesanWa(namaBrand, k));
+                      },
                 icon: const Icon(Icons.chat),
                 label: Text(k.stok == 'habis' ? 'Sedang habis' : (k.stok == 'preorder' ? 'Pre-order lewat WhatsApp' : 'Pesan lewat WhatsApp')),
               ),

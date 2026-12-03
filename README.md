@@ -112,6 +112,20 @@ Karena sering keluar otomatis, layar masuk punya centang **Ingat password di HP 
 - **Postingan Instagram** (opsi kedua selain tulisan): di formulir pilih jenis **Postingan Instagram**, lalu tempel link share postingan/reels (Instagram › Bagikan › Salin link, mis. `https://www.instagram.com/p/ABC123/?igsh=...`). Server hanya menyimpan kodenya (`p/ABC123` / `reel/ABC123`, kolom `informasi.instagram`, patch 011). Aplikasi menampilkan **embed resmi Instagram** (foto/video, nama akun, caption) di halaman baca informasi lewat WebView (`lib/layar/instagram.dart`, paket `webview_flutter`), plus tombol **Buka di Instagram**. Di daftar tampil penanda "Postingan Instagram". Judul & isi opsional (catatan tambahan; judul kosong = "Postingan Instagram"). Panel menampilkan pratinjau embed saat mengubah.
   - Data tidak di-scrape dan foto tidak disalin ke server: semuanya dimuat langsung dari Instagram. Akun harus publik; bila postingan dihapus atau akun dikunci, tampil pesan "tidak bisa dimuat".
   - Link pendek `instagram.com/share/...` diikuti dulu ke alamat aslinya; bila gagal, buka link itu di browser lalu salin alamat lengkapnya.
+- Gambar informasi tampil utuh di halaman baca; ketuk untuk membukanya layar penuh dan perbesar dengan cubit dua jari.
+
+### Angka notifikasi di menu bawah
+
+- Menu **Info** menampilkan angka (lencana merah) jumlah informasi, lowongan, dan barang bekas yang baru masuk sejak terakhir dilihat; tiap sub-tab (Pengumuman, Vokasi, Umum, Lowongan, Barang Bekas) punya angkanya sendiri. Angka sub-tab hilang saat sub-tab itu dibuka, dan daftarnya langsung dimuat ulang supaya yang baru terlihat.
+- Menu **Cari** menampilkan angka produk/jasa katalog baru; hilang saat daftar produk **Selengkapnya** dibuka.
+- Aplikasi menyimpan id terbesar yang sudah dilihat per jenis di HP, lalu menanyakan `GET api/baru` saat dibuka, saat kembali ke aplikasi, dan tiap 5 menit. Pertama kali pasang/masuk semuanya dianggap sudah dilihat (tidak langsung muncul angka besar). Milik sendiri tidak dihitung; di atas 99 tampil "99+".
+- Ini notifikasi di dalam aplikasi, bukan notifikasi HP (push) saat aplikasi tertutup.
+
+### Klik WhatsApp (laporan Admin)
+
+- Setiap anggota menekan tombol WhatsApp di aplikasi tercatat (`POST api/klik-wa`, tabel `klik_wa`, patch 013): **Chat WhatsApp** dan **minta lokasi** di detail usaha, **Pesan lewat WhatsApp** pada item produk/jasa, **Tanya penjual** barang bekas, dan **Lamar** lowongan.
+- Admin melihatnya di panel **Anggota → Klik WhatsApp**: siapa (nama, HP, kelompok), kapan, jenis, dan usaha/produk yang dihubungi; bisa disaring tanggal (bawaan 30 hari terakhir), jenis, kelompok, dan kata kunci. Di atas tampil total klik, jumlah anggota, dan 10 usaha yang paling banyak dihubungi.
+- Klik ke usaha/barang milik sendiri tidak dicatat; klik berulang ke tujuan yang sama dalam 10 menit dihitung sekali. Yang tercatat adalah tombol ditekan; apakah chat benar-benar dikirim tidak bisa diketahui.
 
 ### Quotes beranda
 
@@ -206,6 +220,7 @@ Kalau database sudah terlanjur diimpor dari `install.sql` versi lama, jalankan p
 | `patch/010-antrian-beranda.sql` | Tabel antrian produk tampil di beranda. Jalankan setelah 009. |
 | `patch/011-informasi-instagram.sql` | Kolom `instagram` di tabel informasi (informasi berupa postingan Instagram). Jalankan setelah 010. |
 | `patch/012-antrian-barang-bekas.sql` | Kolom giliran beranda di tabel barang bekas (deret barang bekas bergilir). Jalankan setelah 011. |
+| `patch/013-klik-wa.sql` | Tabel `klik_wa` (catatan klik tombol WhatsApp untuk laporan Admin). Jalankan setelah 012. |
 
 ## Build APK (GitHub Actions)
 
@@ -235,6 +250,8 @@ Ikon aplikasi memakai konsep **Tas Belanja Digital**: tas krem bertali kunyit, a
 | `GET api/barang-saya`, `POST api/barang-saya/simpan`, `.../keadaan`, `.../hapus` | Barang bekas milik anggota yang login |
 | `GET api/verifikasi/barang`, `POST api/verifikasi/barang/{id}` | Subadmin: barang bekas kelompoknya, turunkan/tayangkan |
 | `GET api/promo` | Promo yang sedang berjalan (beranda) |
+| `GET api/baru?pengumuman=&vokasi=&umum=&lowongan=&barang=&produk=` | Angka notifikasi menu bawah: per jenis `{baru, maks}` sejak id terakhir yang dilihat |
+| `POST api/klik-wa` (`jenis`: usaha\|lokasi\|katalog\|barang\|lowongan, `id`) | Catat klik tombol WhatsApp |
 | `GET api/beranda` | Deret beranda: `kuliner` & `non_kuliner` (5 item dari antrian) dan `barang` (5 barang bekas bergilir 2 jam, perlu login) |
 | `GET api/produk?kelompok=kuliner\|non_kuliner&q=&kota=&hal=` | Semua item katalog yang tayang |
 | `POST api/katalog-saya/beranda` (`id`), `POST api/katalog-saya/beranda-batal` (`usaha_id`) | Antrekan item ke beranda / batalkan; status antrian ada di `beranda` pada `GET api/katalog-saya` |

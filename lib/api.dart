@@ -1403,6 +1403,24 @@ class Api {
     );
   }
 
+  /// Catat klik tombol WhatsApp untuk laporan Admin. Tidak menunggu & tidak pernah menggagalkan apa pun.
+  /// jenis: usaha | lokasi | katalog | barang | lowongan.
+  void catatKlikWa(String jenis, int id) {
+    _post('klik-wa', {'jenis': jenis, 'id': id}).catchError((Object _) => <String, dynamic>{});
+  }
+
+  /// Angka notifikasi: per jenis (pengumuman, vokasi, umum, lowongan, barang, produk) -> (jumlah baru, id terbesar).
+  /// [sejak] = id terbesar yang sudah dilihat; jenis yang tidak dikirim dihitung 0.
+  Future<Map<String, (int, int)>> hitungBaru(Map<String, int> sejak) async {
+    final q = Uri(queryParameters: sejak.map((k, v) => MapEntry(k, '$v'))).query;
+    final j = await _get(q.isEmpty ? 'baru' : 'baru?$q');
+    return {
+      for (final e in j.entries)
+        if (e.value is Map)
+          e.key: (((e.value as Map)['baru'] as num?)?.toInt() ?? 0, ((e.value as Map)['maks'] as num?)?.toInt() ?? 0),
+    };
+  }
+
   /// Semua item katalog yang tayang. kelompok: '' | kuliner | non_kuliner.
   Future<(List<ItemKatalog>, bool)> produk({String kelompok = '', String q = '', String kota = '', int hal = 1}) async {
     final p = <String, String>{

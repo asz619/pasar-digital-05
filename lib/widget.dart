@@ -148,6 +148,18 @@ class GambarJaringan extends StatelessWidget {
 }
 
 /// Foto ukuran asli untuk penampil layar penuh (bisa diperbesar), ikut tersimpan di cache HP.
+/// Buka satu gambar layar penuh (latar hitam, bisa dicubit untuk memperbesar & digeser).
+void bukaGambarPenuh(BuildContext context, String url) => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+          body: InteractiveViewer(maxScale: 5, child: Center(child: GambarPenuh(url))),
+        ),
+      ),
+    );
+
 class GambarPenuh extends StatelessWidget {
   final String url;
   const GambarPenuh(this.url, {super.key});

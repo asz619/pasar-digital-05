@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
 import '../lokasi.dart';
+import '../notif.dart';
 import '../widget.dart';
 import 'info.dart' show tglInfo;
 import 'verifikasi_tambahan.dart' show mintaAlasan;
@@ -154,8 +155,11 @@ Future<void> tampilBarang(BuildContext context, BarangBekas b, {bool tombol = tr
             const SizedBox(height: 20),
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF25D366)),
-              onPressed: () => bukaWa(b.wa,
-                  'Halo ${b.penjual}, saya lihat barang bekas "${b.judul}" (${b.teksHarga}) di aplikasi Pasar Digital 05. Apakah masih ada?'),
+              onPressed: () {
+                Api.i.catatKlikWa('barang', b.id);
+                bukaWa(b.wa,
+                    'Halo ${b.penjual}, saya lihat barang bekas "${b.judul}" (${b.teksHarga}) di aplikasi Pasar Digital 05. Apakah masih ada?');
+              },
               icon: const Icon(Icons.chat),
               label: const Text('Tanya penjual lewat WhatsApp'),
             ),
@@ -192,6 +196,7 @@ class _TabBarangState extends State<TabBarang> with AutomaticKeepAliveClientMixi
   String? _galat;
   int _hal = 1;
   int _nomor = 0;
+  StreamSubscription<String>? _notif;
 
   @override
   bool get wantKeepAlive => true;
@@ -203,10 +208,15 @@ class _TabBarangState extends State<TabBarang> with AutomaticKeepAliveClientMixi
       if (mounted) setState(() => _awal = d);
     }).catchError((Object _) {});
     _muat();
+    // Ada barang baru dan tab Barang Bekas dibuka: muat ulang supaya yang baru langsung tampil.
+    _notif = Notif.i.muatUlang.listen((j) {
+      if (j == 'barang') _muat();
+    });
   }
 
   @override
   void dispose() {
+    _notif?.cancel();
     _tunda?.cancel();
     _q.dispose();
     super.dispose();
